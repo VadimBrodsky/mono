@@ -63,6 +63,20 @@ textarea { min-height: 130px; resize: vertical; line-height: 1.6; }
 .clear-rating:hover { color: #c6cada; }
 .delete-button { flex: none; padding: 4px 7px; border: 1px solid #373044; border-radius: 5px; color: #b88f9b; background: transparent; font-size: 11px; cursor: pointer; }
 .delete-button:hover { border-color: #be687e; color: #ff9cae; background: rgba(190,104,126,.1); }
+.notes-section { margin-top: 15px; padding-top: 12px; border-top: 1px solid #252c40; }
+.notes-section h4 { margin: 0 0 9px; color: #b9bfd0; font-size: 12px; }
+.notes-empty { margin: 0 0 10px; color: #737b92; font-size: 11px; }
+.note-item { padding: 9px; margin-bottom: 8px; border: 1px solid #252c40; border-radius: 6px; background: #101829; }
+.note-content { margin: 0; color: #b9bfd0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-form textarea { min-height: 55px; padding: 8px 9px; font-size: 12px; }
+.note-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 7px; }
+.note-action { padding: 4px 7px; border: 1px solid #343c52; border-radius: 5px; color: #aeb5c9; background: transparent; font-size: 10px; cursor: pointer; }
+.note-action:hover { border-color: #8372e7; color: #d0c9ff; }
+.note-save { border-color: #6253b3; color: #c5bbff; background: rgba(116,96,223,.12); }
+.note-delete:hover { border-color: #be687e; color: #ff9cae; }
+.note-action:focus-visible { outline: 2px solid #a997ff; outline-offset: 2px; }
+.add-note-form { display: grid; gap: 7px; }
+.add-note-form .note-action { justify-self: end; }
 .empty-state { display: grid; place-items: center; min-height: 230px; text-align: center; color: #737b92; }
 .empty-icon { display: grid; place-items: center; width: 42px; height: 42px; margin: 0 auto 12px; border: 1px dashed #3a3c57; border-radius: 10px; color: #a292ff; font: 18px "DM Mono", monospace; }
 .empty-state strong { display: block; margin-bottom: 5px; color: #c6cada; font-size: 13px; font-weight: 600; }

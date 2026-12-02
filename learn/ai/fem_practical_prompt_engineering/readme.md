@@ -95,6 +95,15 @@ A well-structured one-shot prompt for a feature implementation should include:
 3. Code structure with examples showing how to implement it
 4. UX considerations for the user interface
 
+## Few Shot
+
+- Provide 2+ examples to establish patterns and edge cases
+- Model learns nuances and variations from diverse examples (4 to 8 examples)
+- Include variety: different inputs, outputs, edge cases
+- More effective as models get larger
+
+Based on a research paper [Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)
+
 ## What Makes a Good Prompt
 
 1. Be specific (you need strong technical skills to be able to do this)

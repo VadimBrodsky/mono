@@ -1,4 +1,5 @@
 const STORAGE_KEY = "prompt-library-prompts";
+const NOTES_STORAGE_KEY = "prompt-library-notes";
 const form = document.querySelector("#prompt-form");
 const titleInput = document.querySelector("#prompt-title");
 const contentInput = document.querySelector("#prompt-content");
@@ -16,8 +17,30 @@ function loadPrompts() {
 
 let prompts = loadPrompts();
 
+function loadNotes() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(NOTES_STORAGE_KEY) || "[]");
+    return Array.isArray(stored)
+      ? stored.filter((note) =>
+        note &&
+        typeof note.id === "string" &&
+        typeof note.promptId === "string" &&
+        typeof note.content === "string"
+      )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+let notes = loadNotes();
+
 function savePrompts() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(prompts));
+}
+
+function saveNotes() {
+  localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
 }
 
 function renderPrompts() {
@@ -47,7 +70,9 @@ function renderPrompts() {
     remove.setAttribute("aria-label", `Delete ${prompt.title}`);
     remove.addEventListener("click", () => {
       prompts = prompts.filter((item) => item.id !== prompt.id);
+      notes = notes.filter((note) => note.promptId !== prompt.id);
       savePrompts();
+      saveNotes();
       renderPrompts();
     });
     top.append(title, remove);
@@ -93,10 +118,117 @@ function renderPrompts() {
       rating.append(clearRating);
     }
 
-    card.append(top, preview, rating);
+    const notesSection = document.createElement("section");
+    notesSection.className = "notes-section";
+    notesSection.setAttribute("aria-label", `Notes for ${prompt.title}`);
+    const notesHeading = document.createElement("h4");
+    notesHeading.textContent = "Notes";
+    notesSection.append(notesHeading);
+
+    const promptNotes = notes.filter((note) => note.promptId === prompt.id);
+    if (promptNotes.length === 0) {
+      const emptyNotes = document.createElement("p");
+      emptyNotes.className = "notes-empty";
+      emptyNotes.textContent = "No notes yet.";
+      notesSection.append(emptyNotes);
+    }
+
+    promptNotes.forEach((note) => {
+      const noteItem = document.createElement("div");
+      noteItem.className = "note-item";
+      if (note.id === editingNoteId) {
+        const editForm = document.createElement("form");
+        editForm.className = "note-form";
+        const editInput = document.createElement("textarea");
+        editInput.rows = 3;
+        editInput.value = note.content;
+        editInput.setAttribute("aria-label", `Edit note for ${prompt.title}`);
+        editInput.required = true;
+        const actions = document.createElement("div");
+        actions.className = "note-actions";
+        const saveEdit = document.createElement("button");
+        saveEdit.className = "note-action note-save";
+        saveEdit.type = "submit";
+        saveEdit.textContent = "Save";
+        const cancelEdit = document.createElement("button");
+        cancelEdit.className = "note-action";
+        cancelEdit.type = "button";
+        cancelEdit.textContent = "Cancel";
+        cancelEdit.addEventListener("click", () => {
+          editingNoteId = null;
+          renderPrompts();
+        });
+        actions.append(saveEdit, cancelEdit);
+        editForm.append(editInput, actions);
+        editForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const content = editInput.value.trim();
+          if (!content) return;
+          note.content = content;
+          editingNoteId = null;
+          saveNotes();
+          renderPrompts();
+        });
+        noteItem.append(editForm);
+      } else {
+        const noteText = document.createElement("p");
+        noteText.className = "note-content";
+        noteText.textContent = note.content;
+        const actions = document.createElement("div");
+        actions.className = "note-actions";
+        const edit = document.createElement("button");
+        edit.className = "note-action";
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.setAttribute("aria-label", `Edit note for ${prompt.title}`);
+        edit.addEventListener("click", () => {
+          editingNoteId = note.id;
+          renderPrompts();
+        });
+        const deleteNote = document.createElement("button");
+        deleteNote.className = "note-action note-delete";
+        deleteNote.type = "button";
+        deleteNote.textContent = "Delete";
+        deleteNote.setAttribute("aria-label", `Delete note for ${prompt.title}`);
+        deleteNote.addEventListener("click", () => {
+          notes = notes.filter((item) => item.id !== note.id);
+          saveNotes();
+          renderPrompts();
+        });
+        actions.append(edit, deleteNote);
+        noteItem.append(noteText, actions);
+      }
+      notesSection.append(noteItem);
+    });
+
+    const addForm = document.createElement("form");
+    addForm.className = "note-form add-note-form";
+    const noteInput = document.createElement("textarea");
+    noteInput.rows = 2;
+    noteInput.placeholder = "Write a note...";
+    noteInput.setAttribute("aria-label", `New note for ${prompt.title}`);
+    noteInput.required = true;
+    const addNote = document.createElement("button");
+    addNote.className = "note-action note-save";
+    addNote.type = "submit";
+    addNote.textContent = "Add note";
+    addForm.append(noteInput, addNote);
+    addForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const content = noteInput.value.trim();
+      if (!content) return;
+      notes.push({ id: crypto.randomUUID(), promptId: prompt.id, content });
+      saveNotes();
+      renderPrompts();
+    });
+    notesSection.append(addForm);
+
+    card.append(top, preview, rating, notesSection);
     promptList.append(card);
   });
 }
+
+let editingNoteId = null;
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
