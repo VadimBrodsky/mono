@@ -15,7 +15,6 @@ SINGLE_CHAR_TOKENS: dict[str, TokenType] = {
     "{": TokenType.LEFT_BRACE,
     "}": TokenType.RIGHT_BRACE,
     ",": TokenType.COMMA,
-    "+": TokenType.PLUS,
     "-": TokenType.MINUS,
     "*": TokenType.STAR,
     "/": TokenType.SLASH,
@@ -97,6 +96,9 @@ class Scanner:
             return
         if ch in SINGLE_CHAR_TOKENS:
             self.add_token(SINGLE_CHAR_TOKENS[ch])
+            return
+        if ch == "+":
+            self.add_token(TokenType.PLUS_EQUAL if self.match("=") else TokenType.PLUS)
             return
         if ch in MAYBE_EQUAL_TOKENS:
             single, double = MAYBE_EQUAL_TOKENS[ch]
