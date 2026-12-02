@@ -55,6 +55,12 @@ textarea { min-height: 130px; resize: vertical; line-height: 1.6; }
 .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .card-top h3 { margin: 0; color: #e7e8f1; font-size: 13px; font-weight: 600; }
 .preview { display: -webkit-box; overflow: hidden; margin: 9px 0 0; color: #858da3; font-size: 12px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.prompt-rating { display: flex; align-items: center; gap: 2px; margin-top: 10px; }
+.rating-star { padding: 1px 2px; border: 0; color: #f2c66d; background: transparent; font-size: 19px; line-height: 1; cursor: pointer; }
+.rating-star:hover { color: #ffdc8a; transform: scale(1.12); }
+.rating-star:focus-visible, .clear-rating:focus-visible { outline: 2px solid #a997ff; outline-offset: 2px; border-radius: 3px; }
+.clear-rating { margin-left: 7px; padding: 3px 5px; border: 0; color: #858ca3; background: transparent; font-size: 11px; cursor: pointer; }
+.clear-rating:hover { color: #c6cada; }
 .delete-button { flex: none; padding: 4px 7px; border: 1px solid #373044; border-radius: 5px; color: #b88f9b; background: transparent; font-size: 11px; cursor: pointer; }
 .delete-button:hover { border-color: #be687e; color: #ff9cae; background: rgba(190,104,126,.1); }
 .empty-state { display: grid; place-items: center; min-height: 230px; text-align: center; color: #737b92; }

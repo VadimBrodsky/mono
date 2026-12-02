@@ -55,7 +55,45 @@ function renderPrompts() {
     const preview = document.createElement("p");
     preview.className = "preview";
     preview.textContent = prompt.content.trim().split(/\s+/).slice(0, 18).join(" ");
-    card.append(top, preview);
+
+    const rating = document.createElement("div");
+    rating.className = "prompt-rating";
+    rating.setAttribute("role", "group");
+    rating.setAttribute("aria-label", `Rate ${prompt.title}`);
+
+    const currentRating = Number.isInteger(prompt.rating) && prompt.rating >= 1 && prompt.rating <= 5
+      ? prompt.rating
+      : 0;
+    for (let value = 1; value <= 5; value += 1) {
+      const star = document.createElement("button");
+      star.className = "rating-star";
+      star.type = "button";
+      star.textContent = value <= currentRating ? "★" : "☆";
+      star.setAttribute("aria-label", `Rate ${value} out of 5 stars`);
+      star.setAttribute("aria-pressed", String(value === currentRating));
+      star.addEventListener("click", () => {
+        prompt.rating = value;
+        savePrompts();
+        renderPrompts();
+      });
+      rating.append(star);
+    }
+
+    if (currentRating > 0) {
+      const clearRating = document.createElement("button");
+      clearRating.className = "clear-rating";
+      clearRating.type = "button";
+      clearRating.textContent = "Clear";
+      clearRating.setAttribute("aria-label", `Clear rating for ${prompt.title}`);
+      clearRating.addEventListener("click", () => {
+        delete prompt.rating;
+        savePrompts();
+        renderPrompts();
+      });
+      rating.append(clearRating);
+    }
+
+    card.append(top, preview, rating);
     promptList.append(card);
   });
 }
