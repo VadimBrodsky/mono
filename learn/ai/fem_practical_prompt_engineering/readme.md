@@ -84,6 +84,17 @@ One-shot prompting is providing exactly one example with your request to an LLM,
 
 The "show don't tell" principle means it's more effective to provide a single example of the desired output format rather than writing lengthy paragraphs of instructions about what to do and not do. Showing an example of what you want the output to mimic is often easier and more effective than describing it in detail.
 
+Asking for a plan first allows you to review and pare down the proposed implementation before any code is written. This gives better control over code quality. Helps in identifying unnecessary features or complexity, and ensure that you agree with the approach before implementation.
+
+It prevents the AI from adding unwanted features or frameworks and allows you to make adjustments to the plan before committing code changes.
+
+A well-structured one-shot prompt for a feature implementation should include:
+
+1. A user story describing the feature need
+2. Technical requirements with bullet points
+3. Code structure with examples showing how to implement it
+4. UX considerations for the user interface
+
 ## What Makes a Good Prompt
 
 1. Be specific (you need strong technical skills to be able to do this)
