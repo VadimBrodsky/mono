@@ -103,6 +103,18 @@ A well-structured one-shot prompt for a feature implementation should include:
 - More effective as models get larger
 
 Based on a research paper [Language Models are Few-Shot Learners](https://arxiv.org/abs/2005.14165)
+Useful for complex tasks, such as:
+
+- Classification tasks with many categories
+- Standardizing diverse input formatters
+- Domain-specific tasks requiring context
+
+In a few-shot prompt for feature implementation include:
+
+1. A clear feature describing
+2. Specific technical requirements
+3. implementation detail
+4. expected deliverables with a data structure and integration notes
 
 ## What Makes a Good Prompt
 
