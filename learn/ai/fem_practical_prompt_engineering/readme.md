@@ -106,3 +106,23 @@ Your agent does not:
 - Know how the running system behaves (unless you've provided logs or other context, which is a good idea)
 - Care nearly as much as you do about keeping the "lines of code" count sane
 - Have taste
+
+## Adding a Cancel Condition
+
+Add a "cancel condition" directly into your prompt. This is super useful if the start of the task is "research" and the next step is "implement".
+
+If the research comes back with less than optimal results, you want the agent to stop and ask you what to do next, rather than blindly implement a bad plan.
+
+For example:
+
+```
+If you can't find an API endpoint that matches the functionality we need, pause and ask me what to do next.
+```
+
+## Evidence Debugging
+
+When AI can't immediately solve a problem, it loves to make guesses and start applying patches, and nothing bloats a codebase more than hacky band-aid code that doesn't actually solve the problem.Explicitly forbid speculative fixes.
+
+```
+Before changing behavior, generate hypotheses, add temporary structured instrumentation, reproduce the bug, and explain which evidence confirms the root cause.
+```
