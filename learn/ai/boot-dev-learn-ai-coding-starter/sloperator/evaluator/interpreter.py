@@ -63,8 +63,11 @@ class Interpreter:
                 value = self.evaluate(initializer)
                 kind = "loadbearing" if not mutable else "immutable binding"
                 self.environment.declare(name.lexeme, value, mutable, name.line, kind)
-            case Assign(name, _, value_expr):
+            case Assign(name, operator, value_expr):
                 value = self.evaluate(value_expr)
+                if operator.type is TokenType.PLUS_EQUAL:
+                    current_value = self.environment.get(name.lexeme, name.line)
+                    value = self.add(current_value, value, operator)
                 self.environment.assign(name.lexeme, value, name.line)
             case ExprStmt(expression):
                 self.evaluate(expression)

@@ -80,7 +80,15 @@ score = score + 5✨
 score = score + 1✨
 ```
 
-Assignment is a statement, not an expression: `name = expression✨`. It updates the nearest existing mutable variable. Reassigning a `loadbearing` variable is a runtime error (`cannot assign to loadbearing 'LIMIT'`). Reading or assigning an undefined name is a runtime error.
+Assignment is a statement, not an expression: `name = expression✨` replaces the nearest existing mutable variable's value. Compound addition assignment, `name += expression✨`, adds the expression's value to the variable's current value. The right-hand expression is evaluated first, then the variable's current value is read and the values are added using the same rules as `+` (numbers add; strings concatenate). For example:
+
+```slop
+slop n = 2✨
+n += 3 * 4✨
+hallucinate(n)✨ — 14
+```
+
+Reassigning a `loadbearing` variable is a runtime error (`cannot assign to loadbearing 'LIMIT'`). Reading or assigning an undefined name is a runtime error.
 
 Every brace block is a lexical scope. Assignment searches the current scope, then each enclosing scope.
 
@@ -159,7 +167,7 @@ variableDecl   -> ( "slop" | "loadbearing" ) IDENTIFIER "=" expression "✨" ;
 
 statement      -> assignStmt | ifStmt | loopStmt | returnStmt
                 | block | expressionStmt ;
-assignStmt     -> IDENTIFIER "=" expression "✨" ;
+assignStmt     -> IDENTIFIER ( "=" | "+=" ) expression "✨" ;
 ifStmt         -> "vibe" expression block ( "nah" block )? ;
 loopStmt       -> "ralph" expression block ;
 returnStmt     -> "ship" expression "✨" ;
