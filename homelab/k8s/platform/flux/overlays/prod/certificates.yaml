@@ -33,7 +33,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
-  path: ./homelab/k8s/platform/cert-manager/prod/staging
+  path: ./homelab/k8s/platform/cert-manager/overlays/prod/staging
   prune: true
   sourceRef:
     kind: GitRepository
@@ -61,7 +61,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
-  path: ./homelab/k8s/platform/cert-manager/prod
+  path: ./homelab/k8s/platform/cert-manager/overlays/prod
   prune: true
   sourceRef:
     kind: GitRepository

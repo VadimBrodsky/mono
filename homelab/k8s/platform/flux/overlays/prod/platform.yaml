@@ -35,7 +35,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
-  path: ./homelab/k8s/platform/cert-manager/install
+  path: ./homelab/k8s/platform/cert-manager/base
   prune: true
   sourceRef:
     kind: GitRepository
