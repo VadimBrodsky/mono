@@ -1,15 +1,12 @@
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: dev-kind-staging
+  name: dev-kind-production
   namespace: traefik
 spec:
-  secretName: dev-kind-staging-tls
+  secretName: dev-kind-tls
   issuerRef:
-    name: letsencrypt-staging
+    name: letsencrypt-production
     kind: ClusterIssuer
   dnsNames:
-    - kind.brodsky.club
-    - '*.kind.brodsky.club'
-    - dev.brodsky.club
     - '*.dev.brodsky.club'

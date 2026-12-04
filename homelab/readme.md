@@ -246,8 +246,10 @@ pointing to `.5`, starting with a smoke-test name. Keep public app addresses
 and WAN forwarding disabled. Use dev's cert-manager workflow (Cloudflare
 DNS-01 with Let's Encrypt staging first, then trusted issuance) with a separate
 prod `*.brodsky.club` certificate. ESO will read the prod Cloudflare token from
-`homelab-prod`. The Traefik service load balancer, certificate, and smoke-test
-route are not enabled by the initial platform bootstrap.
+`homelab-prod` (`cloudflare` → `credential`). Prod Flux waits for the staging
+certificate before requesting the trusted certificate, which cert-manager
+stores in `traefik/prod-wildcard-tls`. The Traefik load balancer and smoke-test
+route are separate from certificate issuance.
 
 #### Prerequisites
 
