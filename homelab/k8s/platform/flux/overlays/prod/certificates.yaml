@@ -23,7 +23,7 @@ spec:
     - apiVersion: external-secrets.io/v1
       kind: ExternalSecret
       current: >-
-        has(status) && has(status.conditions) &&
+        has(status.conditions) &&
         status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -50,7 +50,7 @@ spec:
     - apiVersion: cert-manager.io/v1
       kind: Certificate
       current: >-
-        has(status) && has(status.conditions) &&
+        has(status.conditions) &&
         status.conditions.exists(c, c.type == 'Ready' && c.status == 'True' &&
         c.observedGeneration == metadata.generation)
 ---
@@ -78,6 +78,6 @@ spec:
     - apiVersion: cert-manager.io/v1
       kind: Certificate
       current: >-
-        has(status) && has(status.conditions) &&
+        has(status.conditions) &&
         status.conditions.exists(c, c.type == 'Ready' && c.status == 'True' &&
         c.observedGeneration == metadata.generation)
