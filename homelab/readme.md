@@ -25,7 +25,7 @@ homelab/
     │   │   └── flux/           # Dev Flux root and selected declarations
     │   ├── prod/
     │   │   ├── scripts/        # Prod lifecycle, Talos bootstrap, and access scripts
-    │   │   └── flux/           # Prod Flux root; selects platform only
+    │   │   └── flux/           # Prod Flux root and ingress smoke test
     │   └── lib/                # Shared shell helpers
     └── platform/               # Shared cluster services and controllers
         ├── flux/install/       # Pinned Flux controller and CRD bundle
@@ -227,7 +227,7 @@ The VMs use untagged `vmbr0`. UniFi serves DHCP from `192.168.4.6` through
 | --- | --- | --- |
 | `192.168.4.1` | UniFi gateway | Existing |
 | `192.168.4.4` | Kubernetes API, TCP `6443` | Talos Layer 2 VIP, outside DHCP |
-| `192.168.4.5` | Traefik app ingress, TCP `80`/`443` | Planned separate LAN service IP, outside DHCP |
+| `192.168.4.5` | Traefik app ingress, TCP `80`/`443` | kube-vip Service IP, outside DHCP |
 | `192.168.4.63` | Tailscale LXC | Existing |
 | `192.168.4.187` | `pods` VM | Existing; not managed by OpenTofu |
 | `192.168.4.199` | Unraid VM | Existing |
@@ -239,9 +239,10 @@ The VMs use untagged `vmbr0`. UniFi serves DHCP from `192.168.4.6` through
 | `192.168.4.222` | PostgreSQL LXC | Existing; leave in place |
 | `192.168.4.223` | MySQL LXC | Existing |
 
-`kubectl` uses `.4`; `talosctl` uses the three node addresses directly for
-bootstrap and recovery. No kube-vip or Tailscale Operator is needed for this
-setup. For app cutover, add individual LAN DNS records for `<app>.brodsky.club`
+`kubectl` uses the Talos API VIP at `.4`; `talosctl` uses the three node addresses
+directly for bootstrap and recovery. The prod kube-vip DaemonSet advertises `.5`
+in Layer 2 mode for the Traefik `LoadBalancer` Service. For app cutover, add
+individual LAN DNS records for `<app>.brodsky.club`
 pointing to `.5`, starting with a smoke-test name. Keep public app addresses
 and WAN forwarding disabled. Use dev's cert-manager workflow (Cloudflare
 DNS-01 with Let's Encrypt staging first, then trusted issuance) with a separate
@@ -310,10 +311,9 @@ bazel run //homelab/k8s/clusters/prod:flux
 3. Once the platform manifests are on `main`, `flux` installs the pinned Flux
    bundle and applies the single root at `k8s/clusters/prod/flux/`. That root
    self-syncs and selects `k8s/platform/flux/overlays/prod/` (Gateway API, ESO,
-   cert-manager, and Longhorn). App declarations remain in
-   `k8s/clusters/prod/flux/` but are not selected or reconciled. Bring over
-   apps and DNS records explicitly, without running both environments against
-   the same data.
+   cert-manager, Longhorn, kube-vip, and Traefik) and the `whoami` ingress smoke
+   test. Select other apps and cut over their DNS records explicitly, without
+   running both environments against the same data.
 
 OpenTofu state and plans, the bootstrap marker, and generated admin configs
 are in the ignored `k8s/clusters/prod/.state/`. Back up the encrypted
@@ -321,6 +321,33 @@ are in the ignored `k8s/clusters/prod/.state/`. Back up the encrypted
 To open K9s on prod in read-only mode without changing your shell context,
 run `bazel run :k9s` from `homelab/k8s/clusters/prod/`, or
 `bazel run //homelab/k8s/clusters/prod:k9s` from the monorepo root.
+
+#### Traefik smoke test
+
+Before merging the ingress manifests for the first time, confirm from the LAN
+that `192.168.4.5` is unused. After Flux reconciles, check that all three kube-vip
+pods are ready, the Traefik Service has `.5`, and the Gateway is programmed:
+
+```shell
+kubectl -n kube-vip-system get daemonset kube-vip
+kubectl -n traefik get service traefik
+kubectl -n traefik wait gateway/traefik --for=condition=Programmed --timeout=60s
+```
+
+From a LAN client, verify both ports without changing DNS:
+
+```shell
+curl --fail --resolve whoami.brodsky.club:80:192.168.4.5 \
+  http://whoami.brodsky.club/
+curl --fail --resolve whoami.brodsky.club:443:192.168.4.5 \
+  https://whoami.brodsky.club/
+```
+
+Both should return the `whoami` response. Before moving app records, verify that
+HTTPS recovers after restarting the kube-vip pod on the node advertising `.5`.
+Then add the LAN DNS record for `whoami.brodsky.club` and repeat the HTTPS
+test without `--resolve`. Remove `whoami.yaml` from the prod Flux root's resource
+list when the temporary smoke route is no longer needed.
 
 ## Authentication
 

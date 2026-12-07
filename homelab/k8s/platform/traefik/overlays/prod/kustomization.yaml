@@ -1,0 +1,96 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+patches:
+  # certificates-production owns this namespace and issues the TLS Secret in it.
+  - patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: traefik
+      $patch: delete
+  # The base namespace transformer also touches this cluster-scoped CRD.
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: GatewayClass
+      name: traefik
+    patch: |-
+      - op: remove
+        path: /metadata/namespace
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: traefik
+      namespace: traefik
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --providers.kubernetesgateway.statusaddress.service.name=traefik
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --providers.kubernetesgateway.statusaddress.service.namespace=traefik
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --entrypoints.websecure.address=:8443
+      - op: add
+        path: /spec/template/spec/containers/0/ports/-
+        value:
+          name: websecure
+          containerPort: 8443
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: Gateway
+      name: traefik
+      namespace: traefik
+    patch: |-
+      - op: add
+        path: /spec/listeners/-
+        value:
+          name: https-prod-wildcard
+          protocol: HTTPS
+          port: 8443
+          hostname: '*.brodsky.club'
+          tls:
+            mode: Terminate
+            certificateRefs:
+              - name: prod-wildcard-tls
+          allowedRoutes:
+            kinds:
+              - kind: HTTPRoute
+            namespaces:
+              from: All
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: traefik
+        namespace: traefik
+        annotations:
+          kube-vip.io/loadbalancerIPs: "192.168.4.5"
+      spec:
+        type: LoadBalancer
+        loadBalancerClass: kube-vip.io/kube-vip-class
+        externalTrafficPolicy: Cluster
+        allocateLoadBalancerNodePorts: false
+        ports:
+          - name: websecure
+            port: 443
+            targetPort: websecure

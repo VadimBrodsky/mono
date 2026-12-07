@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-vip-system
+  labels:
+    # The ARP speaker needs host networking and network capabilities.
+    pod-security.kubernetes.io/enforce: privileged

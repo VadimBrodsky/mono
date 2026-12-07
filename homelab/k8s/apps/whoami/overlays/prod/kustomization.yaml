@@ -1,0 +1,48 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: default
+
+resources:
+  - ../../base
+  - httproute.yaml
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: whoami
+      spec:
+        template:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 65532
+              runAsGroup: 65532
+              seccompProfile:
+                type: RuntimeDefault
+            containers:
+              - name: whoami
+                args:
+                  - --port=8080
+                ports:
+                  - $patch: replace
+                  - containerPort: 8080
+                readinessProbe:
+                  httpGet:
+                    path: /health
+                    port: 8080
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop: ["ALL"]
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: whoami
+      spec:
+        ports:
+          - port: 80
+            targetPort: 8080

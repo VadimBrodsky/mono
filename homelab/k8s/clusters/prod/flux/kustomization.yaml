@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - sync.yaml
   - platform.yaml
+  - whoami.yaml
