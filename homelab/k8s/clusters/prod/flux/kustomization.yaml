@@ -5,3 +5,11 @@ resources:
   - sync.yaml
   - platform.yaml
   - whoami.yaml
+  - biggie.yaml
+  - unraid.yaml
+  - audiobookshelf.yaml
+  - grimmory.yaml
+  - immich.yaml
+  - romm.yaml
+  - stash.yaml
+  - postgres.yaml

@@ -311,9 +311,10 @@ bazel run //homelab/k8s/clusters/prod:flux
 3. Once the platform manifests are on `main`, `flux` installs the pinned Flux
    bundle and applies the single root at `k8s/clusters/prod/flux/`. That root
    self-syncs and selects `k8s/platform/flux/overlays/prod/` (Gateway API, ESO,
-   cert-manager, Longhorn, kube-vip, and Traefik) and the `whoami` ingress smoke
-   test. Select other apps and cut over their DNS records explicitly, without
-   running both environments against the same data.
+   cert-manager, Longhorn, kube-vip, and Traefik), the `whoami` ingress smoke
+   test, and the EndpointSlice-backed services. The web routes forward to
+   existing LAN hosts; PostgreSQL is an internal ClusterIP Service. Select
+   other apps and cut over their DNS records explicitly.
 
 OpenTofu state and plans, the bootstrap marker, and generated admin configs
 are in the ignored `k8s/clusters/prod/.state/`. Back up the encrypted

@@ -64,7 +64,7 @@ patches:
       - op: add
         path: /spec/listeners/-
         value:
-          name: https-prod-wildcard
+          name: https
           protocol: HTTPS
           port: 8443
           hostname: '*.brodsky.club'

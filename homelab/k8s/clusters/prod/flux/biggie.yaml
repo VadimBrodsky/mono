@@ -7,6 +7,8 @@ spec:
   interval: 10m
   path: ./homelab/k8s/apps/biggie/overlays/prod
   prune: true
+  dependsOn:
+    - name: traefik
   sourceRef:
     kind: GitRepository
     name: homelab

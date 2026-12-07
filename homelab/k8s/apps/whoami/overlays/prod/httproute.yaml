@@ -9,7 +9,7 @@ spec:
       sectionName: http
     - name: traefik
       namespace: traefik
-      sectionName: https-prod-wildcard
+      sectionName: https
   hostnames:
     - whoami.brodsky.club
   rules:
