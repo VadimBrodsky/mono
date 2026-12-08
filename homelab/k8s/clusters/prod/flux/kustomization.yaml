@@ -8,6 +8,7 @@ resources:
   - biggie.yaml
   - pbs.yaml
   - unraid.yaml
+  - unifi.yaml
   - audiobookshelf.yaml
   - grimmory.yaml
   - immich.yaml

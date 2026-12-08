@@ -1,0 +1,15 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: unifi
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: unifi
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: unifi-ca
+    hostname: unifi.local
