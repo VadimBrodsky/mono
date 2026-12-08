@@ -5,3 +5,4 @@ resources:
   - platform.yaml
   - certificates.yaml
   - ingress.yaml
+  - radar.yaml

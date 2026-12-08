@@ -5,3 +5,21 @@ resources:
   - ../../base
   - flux-reconcile-rbac.yaml
   - httproute.yaml
+
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: radar
+      namespace: radar
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --allowed-hosts=radar.dev.brodsky.club
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --prometheus-url=http://prometheus.observability.svc:9090
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --prometheus-single-cluster
