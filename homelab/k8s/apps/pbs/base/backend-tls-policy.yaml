@@ -1,0 +1,15 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: pbs
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: pbs
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: pbs-ca
+    hostname: pbs.brodsky.club

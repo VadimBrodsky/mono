@@ -312,9 +312,9 @@ bazel run //homelab/k8s/clusters/prod:flux
    bundle and applies the single root at `k8s/clusters/prod/flux/`. That root
    self-syncs and selects `k8s/platform/flux/overlays/prod/` (Gateway API, ESO,
    cert-manager, Longhorn, kube-vip, and Traefik), the `whoami` ingress smoke
-   test, and the EndpointSlice-backed services. The web routes forward to
-   existing LAN hosts; PostgreSQL is an internal ClusterIP Service. Select
-   other apps and cut over their DNS records explicitly.
+   test, and the selected EndpointSlice-backed services. The web routes
+   forward to existing LAN hosts; PostgreSQL is an internal ClusterIP
+   Service. Select other apps and cut over their DNS records explicitly.
 
 OpenTofu state and plans, the bootstrap marker, and generated admin configs
 are in the ignored `k8s/clusters/prod/.state/`. Back up the encrypted
@@ -349,6 +349,24 @@ HTTPS recovers after restarting the kube-vip pod on the node advertising `.5`.
 Then add the LAN DNS record for `whoami.brodsky.club` and repeat the HTTPS
 test without `--resolve`. Remove `whoami.yaml` from the prod Flux root's resource
 list when the temporary smoke route is no longer needed.
+
+### EndpointSlice migration status
+
+Prod Flux has reconciled the seven LAN-backed routes for Biggie, Unraid,
+Audiobookshelf, Grimmory, Immich, RomM, and Stash, plus the internal PostgreSQL
+Service.
+
+| Service | Local Flux selection | Verification |
+| --- | --- | --- |
+| Sync (Syncthing GUI) | Dev and prod | GUI backend TLS verified. |
+| PBS (Proxmox Backup Server) | Dev and prod | Web backend TLS verified; native backup and restore are still untested. |
+| KitchenSpeaker | Dev and prod | Route unverified. |
+| NPM (Nginx Proxy Manager) | Dev only | Admin UI is published at `192.168.4.187:8181`; the local Flux entry points to a dev overlay that is missing from the working tree. |
+| Stremio | Neither | Manifests are staged; the backend refused connections at the last check. |
+
+None of the entries in the table were deployed through live prod Flux at the
+last check. Live dev reconciliation and DNS cutover for these routes are
+unverified. Dev wildcard DNS remains deferred.
 
 ## Authentication
 

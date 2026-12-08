@@ -6,10 +6,13 @@ resources:
   - platform.yaml
   - whoami.yaml
   - biggie.yaml
+  - pbs.yaml
   - unraid.yaml
   - audiobookshelf.yaml
   - grimmory.yaml
   - immich.yaml
   - romm.yaml
   - stash.yaml
+  - kitchenspeaker.yaml
+  - syncthing.yaml
   - postgres.yaml

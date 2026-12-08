@@ -1,0 +1,40 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sync
+spec:
+  hostnames:
+    - sync.brodsky.club
+  parentRefs:
+    - name: traefik
+      namespace: traefik
+      sectionName: https
+  rules:
+    - filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - name: Strict-Transport-Security
+                value: max-age=63072000; includeSubDomains; preload
+      backendRefs:
+        - name: sync
+          port: 8384
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: sync-http
+spec:
+  hostnames:
+    - sync.brodsky.club
+  parentRefs:
+    - name: traefik
+      namespace: traefik
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            port: 443
+            statusCode: 301
