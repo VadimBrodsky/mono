@@ -93,23 +93,29 @@ Create the Talos QEMU cluster and seed the 1Password token:
 bazel run //homelab/k8s/clusters/dev:up
 ```
 
-`up` provisions one Talos control-plane node, makes it schedulable for dev
-workloads, waits for it, and seeds the out-of-band 1Password Service Account
-token. It needs QEMU, `talosctl`, `kubectl`, `curl`, `jq`, a signed-in `op`
+`up` provisions one schedulable Talos control-plane node or powers the existing
+VM back on. It waits for Kubernetes and seeds the out-of-band 1Password Service
+Account token. It needs QEMU, `talosctl`, `kubectl`, `curl`, `jq`, a signed-in `op`
 session, and sudo authorization. Talos/kubeconfig credentials are stored under
 the ignored `k8s/clusters/dev/.state/`; QEMU VM state is under
 `~/.talos/homelab-dev-qemu` to keep QEMU socket paths short enough for macOS.
 The cluster uses `10.200.0.0/24` to avoid overlapping with the connected Tailscale
 route at `10.5.0.0/24`.
-`bazel run //homelab/k8s/clusters/dev:down` destroys only this Talos cluster;
-it leaves the old kind cluster intact.
+
+- `bazel run //homelab/k8s/clusters/dev:down` shuts down the VM and preserves
+  its disks and credentials. `up` can power it back on while the Talos QEMU
+  launcher is still running. After a Mac reboot or launcher exit, `up` reports
+  the missing launcher and preserves existing state.
+- `bazel run //homelab/k8s/clusters/dev:destroy` deletes the Talos VM, its disks,
+  and its local credentials. It leaves kind and the separate Docker PostgreSQL
+  untouched.
 
 Longhorn 1.13.0 is installed by Flux from the pinned upstream Kubernetes
 manifest under `k8s/platform/longhorn/`; the dev and prod overlays use the
 `longhorn` StorageClass as the cluster default. Dev uses one replica because it
 has one node. The Talos dev node includes the required iSCSI/util-linux
-extensions, privileged pod-security labels, and kubelet mount for
-`/var/mnt/longhorn`. The dev cluster is disposable, so Longhorn data on its
+extensions, privileged pod-security labels, and a directory-backed Talos user
+volume at `/var/mnt/longhorn`. The dev cluster is disposable, so Longhorn data on its
 current VM disk is not durable across cluster destruction.
 
 Do not run the `flux` target until any old kind Flux reconciliation has been
@@ -133,10 +139,12 @@ The default 1Password field label is `credential`; pass another field label to
 bazel run //homelab/k8s/clusters/dev:up -- token
 ```
 
-The dev helper uses the local Talos kubeconfig and the `Private` vault. The
-prod helper uses the local prod Talos kubeconfig and the `Selfhosted` vault.
-Both require a signed-in `op` session, `jq`, and `kubectl`. `up` seeds the
-token automatically; to reseed it separately, run the matching target:
+The helpers use their respective Talos kubeconfigs and fetch the bootstrap
+tokens from the `Selfhosted` vault: `homelab-dev-service-account` for dev and
+`homelab-prod-service-account` for prod. The dev Service Account reads
+application secrets from `homelab-dev`. Both helpers require a signed-in `op`
+session, `jq`, and `kubectl`. `up` seeds the token automatically; to reseed it
+separately, run the matching target:
 
 ```shell
 bazel run //homelab/k8s/clusters/dev:seed-eso
