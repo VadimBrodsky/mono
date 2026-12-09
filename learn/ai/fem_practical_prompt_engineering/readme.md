@@ -153,6 +153,36 @@ On smaller models, zero-shot and zero-shot Chain-of-thought have about the same 
 
 Adding a `lets think step-by-step` primes the model to use specific Chain-of-thought technique and ensures it talks through exactly what it's doing, providing a systematic breakdown of the problem-solving process. This is valuable even when AI tools already show some internal Chain-of-thought thought process.
 
+## Emotional Prompts
+
+- Large Language Models Understand and can be enhanced by emotional stimuli, [research paper](https://arxiv.org/abs/2307.11760)
+
+Emotional stimuli in prompt engineering refers to adding phrases like `this is imporant to my career` or `you'd better be sure` to prompts. These emotional phrases are intended to influence how the model processes and responds to the main request.
+
+Emotional prompts cause the model to pay more attention to the important tokens in the main prompt. Since LLMs are pattern predictors that rely on attention mechanisms, paying more attention to relevant tokens should lead to more accurate predictions and better results.
+
+## Delimiters and XML Tags
+
+- Characters that create boundaries in your prompts
+- Triple quotes, dashes, XML tags, markdown
+- Supports nesting and attributes for complex data organization
+- Use semantic naming: `<requirements>`, `<constraints>`, `<examples>`
+
+Delimiters are boundaries uses to separate sections of text in prompts. Examples include commas, periods, triple quotes, dashes, XML tags, and markdown formatting. They work similarly to how they're used in code and help structure prompts for better LLM comprehension.
+
+You should use delimiters and XML tags anytime you have a complex prompt. They help break down large chunks of information into easy-to-understand sections, provide visual hierarchy for both humans and LLMs, and make it easier to distinguish between different parts like input, output, and examples.
+
+## Personas
+
+- `"You are a [role]"`
+- Gives the model a perspective
+- Activates relevant knowledge and vocabulary
+- Works mainly for expertise, tone and style
+
+Personas give the model a perspective by directing it towards specific areas of its training data, rather than making the model smarter. The common misconception is that adding detailed personas makes the model more intelligent, when in reality personas just activate relevant knowledge, vocabulary and neurons associated with that role or expertise area.
+
+Personas primarily affect vocabulary selection, response structure, error checking behaviour, confidence in assertions, and the overall tone of the response. They don't enhance the model's underlying knowledge but rather guide how that knowledge is presented and applied.
+
 ## What Makes a Good Prompt
 
 1. Be specific (you need strong technical skills to be able to do this)
