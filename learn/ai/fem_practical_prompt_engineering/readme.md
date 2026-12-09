@@ -147,6 +147,12 @@ return only JSON, no explanation
 - Zero-shot: `Lets think step by step`
 - Few shot: `Include reasoning steps in your examples`
 
+Chain-of-thought prompting is asking the model to show its reasoning step-by-step. It breaks complex problems into intermediate steps, similar to how humans think through problems by breaking them down into smaller pieces.
+
+On smaller models, zero-shot and zero-shot Chain-of-thought have about the same accuracy, but zero-shot Chain-of-thought accuracy increases exponentially and far more substantially than standard zero-shot prompting, suggesting it will become even more effective as models continue to grow.
+
+Adding a `lets think step-by-step` primes the model to use specific Chain-of-thought technique and ensures it talks through exactly what it's doing, providing a systematic breakdown of the problem-solving process. This is valuable even when AI tools already show some internal Chain-of-thought thought process.
+
 ## What Makes a Good Prompt
 
 1. Be specific (you need strong technical skills to be able to do this)

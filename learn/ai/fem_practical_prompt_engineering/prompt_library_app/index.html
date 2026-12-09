@@ -49,12 +49,58 @@
             <div><span class="step">02</span><h2 id="library-title">Your library</h2><span class="count" id="prompt-count">0</span></div>
             <span class="mono-label">// COLLECTION</span>
           </div>
+          <div class="transfer-actions">
+            <button class="note-action" id="export-library" type="button">Export JSON</button>
+            <button class="note-action" id="import-library" type="button">Import JSON</button>
+            <input id="import-file" type="file" accept=".json,application/json" hidden />
+          </div>
           <p class="form-error" id="library-error" role="alert"></p>
+          <p class="transfer-status" id="transfer-status" role="status"></p>
           <div class="prompt-list" id="prompt-list" aria-live="polite"></div>
         </section>
       </section>
       <footer>MADE FOR YOUR NEXT BIG IDEA <span>·</span> YOUR PROMPTS STAY ON THIS DEVICE</footer>
     </main>
+    <dialog class="import-dialog" id="import-dialog" aria-labelledby="import-title">
+      <form id="import-form">
+        <h2 id="import-title">Import library</h2>
+        <p id="import-summary"></p>
+        <label for="import-mode">Import method</label>
+        <select id="import-mode" autofocus>
+          <option value="merge">Merge with existing library</option>
+          <option value="replace">Replace existing library</option>
+        </select>
+        <p id="replace-warning" hidden>Replace removes all current prompts and notes and uses only the data in this file.</p>
+        <fieldset id="import-conflicts" hidden>
+          <legend>Resolve matching IDs</legend>
+          <div id="conflict-list"></div>
+        </fieldset>
+        <p class="form-error" id="import-error" role="alert"></p>
+        <div class="transfer-actions">
+          <button class="note-action" id="cancel-import" type="button">Cancel</button>
+          <button class="note-action note-save" id="apply-import" type="submit">Merge library</button>
+        </div>
+      </form>
+    </dialog>
+    <template id="import-conflict-template">
+      <div class="import-conflict">
+        <label>
+          <span class="conflict-label"></span>
+          <select required>
+            <option value="">Choose which version to keep</option>
+            <option value="existing">Keep existing</option>
+            <option value="incoming">Use imported</option>
+          </select>
+        </label>
+        <details>
+          <summary>Compare versions</summary>
+          <p>Existing</p>
+          <pre class="conflict-existing"></pre>
+          <p>Imported</p>
+          <pre class="conflict-incoming"></pre>
+        </details>
+      </div>
+    </template>
     <template id="add-metadata-template">
       <form class="add-metadata-form">
         <label>Model name <input name="model" type="text" required maxlength="100" /></label>

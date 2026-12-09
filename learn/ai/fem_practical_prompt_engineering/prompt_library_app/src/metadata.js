@@ -9,7 +9,7 @@ function validateModelName(modelName) {
   }
 }
 
-function validateTimestamp(timestamp, field) {
+export function validateTimestamp(timestamp, field) {
   if (
     typeof timestamp !== "string" ||
     !ISO_TIMESTAMP.test(timestamp) ||
@@ -48,7 +48,7 @@ export function trackModel(modelName, content) {
   return { model: modelName, createdAt, updatedAt: createdAt, tokenEstimate };
 }
 
-export function updateTimestamps(metadata) {
+export function validateMetadata(metadata) {
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
     throw new TypeError("Metadata must be an object.");
   }
@@ -68,7 +68,10 @@ export function updateTimestamps(metadata) {
   ) {
     throw new TypeError("Token estimate must have non-negative numeric min and max values and a valid confidence.");
   }
+}
 
+export function updateTimestamps(metadata) {
+  validateMetadata(metadata);
   const updatedAt = new Date().toISOString();
   validateTimestamp(updatedAt, "updatedAt");
   if (updatedAt < metadata.createdAt) {

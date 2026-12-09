@@ -1,7 +1,7 @@
 import { estimateTokens, trackModel, updateTimestamps } from "./metadata.js";
+import { NOTES_STORAGE_KEY, STORAGE_KEY } from "./library-transfer.js";
+import { setupTransferControls } from "./transfer-controls.js";
 
-const STORAGE_KEY = "prompt-library-prompts";
-const NOTES_STORAGE_KEY = "prompt-library-notes";
 const form = document.querySelector("#prompt-form");
 const titleInput = document.querySelector("#prompt-title");
 const contentInput = document.querySelector("#prompt-content");
@@ -329,6 +329,13 @@ form.addEventListener("submit", (event) => {
   renderPrompts();
   form.reset();
   titleInput.focus();
+});
+
+setupTransferControls((library) => {
+  prompts = library.prompts;
+  notes = library.notes;
+  editingNoteId = null;
+  renderPrompts();
 });
 
 renderPrompts();

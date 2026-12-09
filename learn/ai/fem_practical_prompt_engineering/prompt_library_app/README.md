@@ -35,3 +35,42 @@ Style it with CSS to look clean and modern with a developer theme
 
 Include all HTML structure, CSS styling, and JavaScript functionality in their own files, but that can be run immediately and includes no other features.
 ```
+
+## Library export and import
+
+Use **Export JSON** to download a timestamped copy of your prompts and notes.
+Use **Import JSON** to merge a file into your library or replace the library with
+the file's contents. When merging, identical records are skipped. For each
+matching ID with different data, choose **Keep existing** or **Use imported**.
+
+An empty version 1 export looks like this:
+
+```json
+{
+  "version": 1,
+  "exportedAt": "2026-12-09T12:00:00.000Z",
+  "statistics": {
+    "totalPrompts": 0,
+    "averageRating": null,
+    "mostUsedModel": null
+  },
+  "prompts": [],
+  "notes": []
+}
+```
+
+- Each prompt has an `id`, `title`, and `content`. When present, `rating` is an
+  integer from 1 to 5 and `metadata` includes `model`, `createdAt`, `updatedAt`,
+  and `tokenEstimate` (`min`, `max`, and `confidence`). Older prompts can omit
+  their rating and metadata.
+- Each note has an `id`, `promptId`, and `content`. IDs must be unique within each
+  array, and a note must reference a prompt in the file. Imports that omit
+  `notes` treat it as an empty array.
+- `averageRating` counts rated prompts only. `mostUsedModel` counts prompts
+  with model metadata and breaks ties by model name in lexicographic order.
+  Each is `null` if there is no applicable data.
+
+Before changing the library, import saves the raw previous prompt and note
+records in local storage under `prompt-library-import-backup`. If a write fails,
+import rolls back any writes it already made. If the backup cannot be saved,
+the import stops before changing the library.
