@@ -1,16 +1,22 @@
 # homelab/k8s/clusters/dev/BUILD.bazel
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
-# Create the Talos QEMU dev cluster and seed its out-of-band 1Password token.
+# Create or start the Talos QEMU dev cluster and seed its 1Password token.
 sh_binary(
     name = "up",
     srcs = ["scripts/up.sh"],
 )
 
-# Destroy the Talos QEMU dev cluster. The old kind cluster is left untouched.
+# Shut down the Talos QEMU VM, preserving its disks and credentials.
 sh_binary(
     name = "down",
     srcs = ["scripts/down.sh"],
+)
+
+# Destroy the Talos QEMU dev cluster. The old kind cluster is left untouched.
+sh_binary(
+    name = "destroy",
+    srcs = ["scripts/destroy.sh"],
 )
 
 # Install Flux and begin cluster reconciliation.
