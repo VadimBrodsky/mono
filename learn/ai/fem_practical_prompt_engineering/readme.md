@@ -116,6 +116,37 @@ In a few-shot prompt for feature implementation include:
 3. implementation detail
 4. expected deliverables with a data structure and integration notes
 
+## Context Placement
+
+- Where context is placed in prompts is important
+- Beginning > End > Middle for information retention
+- Models struggle with middle of long contexts
+- Critical info should go first, supporting details last
+
+The beginning of the prompt is best for information retention, followed by the end, with the middle being worst. Models struggle with the middle of long contexts, so critical information should go first and supporting details should go last.
+
+The "lost in the middle" problem can start to appear at just a couple thousand tokens. This threshold can be reached quickly when considering system messages, user inputs, and other attached context.
+
+## Structured Output
+
+- Get consistent formats every time
+- Tell the model exactly how you want information
+- Use examples, templates, or schemas to enforce format
+- Test cases, documentation, data extraction, code generation
+
+Structured output ensures consistent formats every time, which is critical when connecting an LLM to other parts of an application. without structured output, you might receive a paragraph, sentences, arrays, or JSON object inconsistency, making it impossible to reliably process the data in subsequent application steps. It allows you to know exactly what format to expect and how to handle it.
+
+```
+return only JSON, no explanation
+```
+
+## Chain of Thought (COT)
+
+- Ask the model to show its reasoning step-by-step
+- Break complex problems into intermediate steps
+- Zero-shot: `Lets think step by step`
+- Few shot: `Include reasoning steps in your examples`
+
 ## What Makes a Good Prompt
 
 1. Be specific (you need strong technical skills to be able to do this)
