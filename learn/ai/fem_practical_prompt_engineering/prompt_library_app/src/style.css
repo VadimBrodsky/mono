@@ -48,6 +48,10 @@ input:focus, textarea:focus { border-color: #8372e7; box-shadow: 0 0 0 3px rgba(
 textarea { min-height: 130px; resize: vertical; line-height: 1.6; }
 .save-button { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 17px; padding: 12px 14px; border: 0; border-radius: 7px; color: #fff; background: linear-gradient(105deg, #7460df, #9478f0); font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(116,96,223,.2); }
 .save-button:hover { filter: brightness(1.1); }
+.code-option { display: flex; align-items: center; gap: 8px; }
+.code-option input { width: auto; margin: 0; accent-color: var(--accent); }
+.form-error { margin: 9px 0 0; color: #ff9cae; font-size: 12px; }
+.form-error:empty { margin: 0; }
 .count { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 20px; color: #b5aaff; background: #282344; font: 11px "DM Mono", monospace; }
 .library-heading { margin-bottom: 18px; }
 .prompt-list { display: grid; gap: 10px; }
@@ -55,6 +59,16 @@ textarea { min-height: 130px; resize: vertical; line-height: 1.6; }
 .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .card-top h3 { margin: 0; color: #e7e8f1; font-size: 13px; font-weight: 600; }
 .preview { display: -webkit-box; overflow: hidden; margin: 9px 0 0; color: #858da3; font-size: 12px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.prompt-metadata { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; margin: 12px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.prompt-metadata dt { color: #a6adc0; }
+.prompt-metadata dd { margin: 0; overflow-wrap: anywhere; }
+.token-confidence { font-weight: 600; }
+.token-confidence-high { color: #64d8a0; }
+.token-confidence-medium { color: #f2c66d; }
+.token-confidence-low { color: #ff9cae; }
+.add-metadata-form { margin-top: 12px; }
+.add-metadata-form input[type="text"] { display: block; margin-top: 5px; padding: 8px 9px; }
+.library-heading + .form-error:not(:empty) { margin: 0 0 12px; }
 .prompt-rating { display: flex; align-items: center; gap: 2px; margin-top: 10px; }
 .rating-star { padding: 1px 2px; border: 0; color: #f2c66d; background: transparent; font-size: 19px; line-height: 1; cursor: pointer; }
 .rating-star:hover { color: #ffdc8a; transform: scale(1.12); }

@@ -37,7 +37,11 @@
           <input id="prompt-title" name="title" type="text" placeholder="e.g. Explain a codebase" required maxlength="100" />
           <label for="prompt-content">Prompt content</label>
           <textarea id="prompt-content" name="content" rows="6" placeholder="Write or paste your prompt here..." required></textarea>
+          <label for="prompt-model">Model name</label>
+          <input id="prompt-model" name="model" type="text" placeholder="e.g. GPT-5" required maxlength="100" />
+          <label class="code-option"><input name="isCode" type="checkbox" /> Use code token estimate</label>
           <button class="save-button" type="submit"><span>Save prompt</span><span aria-hidden="true">↗</span></button>
+          <p class="form-error" id="prompt-error" role="alert"></p>
         </form>
 
         <section class="library" aria-labelledby="library-title">
@@ -45,10 +49,19 @@
             <div><span class="step">02</span><h2 id="library-title">Your library</h2><span class="count" id="prompt-count">0</span></div>
             <span class="mono-label">// COLLECTION</span>
           </div>
+          <p class="form-error" id="library-error" role="alert"></p>
           <div class="prompt-list" id="prompt-list" aria-live="polite"></div>
         </section>
       </section>
       <footer>MADE FOR YOUR NEXT BIG IDEA <span>·</span> YOUR PROMPTS STAY ON THIS DEVICE</footer>
     </main>
+    <template id="add-metadata-template">
+      <form class="add-metadata-form">
+        <label>Model name <input name="model" type="text" required maxlength="100" /></label>
+        <label class="code-option"><input name="isCode" type="checkbox" /> Use code token estimate</label>
+        <button class="note-action note-save" type="submit">Add metadata</button>
+        <p class="form-error" role="alert"></p>
+      </form>
+    </template>
   </body>
 </html>

@@ -1,3 +1,5 @@
+import { estimateTokens, trackModel, updateTimestamps } from "./metadata.js";
+
 const STORAGE_KEY = "prompt-library-prompts";
 const NOTES_STORAGE_KEY = "prompt-library-notes";
 const form = document.querySelector("#prompt-form");
@@ -5,6 +7,11 @@ const titleInput = document.querySelector("#prompt-title");
 const contentInput = document.querySelector("#prompt-content");
 const promptList = document.querySelector("#prompt-list");
 const promptCount = document.querySelector("#prompt-count");
+const promptError = document.querySelector("#prompt-error");
+const libraryError = document.querySelector("#library-error");
+const metadataTemplate = document.querySelector("#add-metadata-template");
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+const tokenFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 
 function loadPrompts() {
   try {
@@ -35,12 +42,81 @@ function loadNotes() {
 
 let notes = loadNotes();
 
-function savePrompts() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(prompts));
+function savePrompts(nextPrompts) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPrompts));
+  prompts = nextPrompts;
 }
 
 function saveNotes() {
   localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
+}
+
+function createPromptMetadata(metadataForm, content) {
+  const metadata = trackModel(metadataForm.elements.model.value, content);
+  if (metadataForm.elements.isCode.checked) {
+    metadata.tokenEstimate = estimateTokens(content, true);
+  }
+  return metadata;
+}
+
+function savePromptChange(prompt, errorOutput, applyChange) {
+  errorOutput.textContent = "";
+  try {
+    const updatedPrompt = { ...prompt };
+    applyChange(updatedPrompt);
+    if (prompt.metadata) updatedPrompt.metadata = updateTimestamps(updatedPrompt.metadata);
+    savePrompts(prompts.map((item) => item === prompt ? updatedPrompt : item));
+  } catch (error) {
+    errorOutput.textContent = `Could not save prompt: ${error.message}`;
+    return;
+  }
+  renderPrompts();
+}
+
+function renderMetadata(prompt) {
+  if (!prompt.metadata) {
+    const addForm = metadataTemplate.content.firstElementChild.cloneNode(true);
+    const errorOutput = addForm.querySelector(".form-error");
+    addForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      savePromptChange(prompt, errorOutput, (updatedPrompt) => {
+        updatedPrompt.metadata = createPromptMetadata(addForm, prompt.content);
+      });
+    });
+    return addForm;
+  }
+
+  const { model, createdAt, updatedAt, tokenEstimate } = prompt.metadata;
+  const details = document.createElement("dl");
+  details.className = "prompt-metadata";
+  const modelName = document.createElement("span");
+  modelName.textContent = model;
+  const created = document.createElement("time");
+  created.dateTime = createdAt;
+  created.textContent = dateFormat.format(new Date(createdAt));
+  const updated = document.createElement("time");
+  updated.dateTime = updatedAt;
+  updated.textContent = dateFormat.format(new Date(updatedAt));
+  const tokens = document.createElement("span");
+  tokens.className = `token-confidence token-confidence-${tokenEstimate.confidence}`;
+  const low = tokenFormat.format(Math.min(tokenEstimate.min, tokenEstimate.max));
+  const high = tokenFormat.format(Math.max(tokenEstimate.min, tokenEstimate.max));
+  const range = low === high ? low : `${low}–${high}`;
+  tokens.textContent = `${range} (${tokenEstimate.confidence} confidence)`;
+
+  for (const [label, value] of [
+    ["Model", modelName],
+    ["Created", created],
+    ["Updated", updated],
+    ["Estimated tokens", tokens],
+  ]) {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const description = document.createElement("dd");
+    description.append(value);
+    details.append(term, description);
+  }
+  return details;
 }
 
 function renderPrompts() {
@@ -55,7 +131,13 @@ function renderPrompts() {
     return;
   }
 
-  prompts.forEach((prompt) => {
+  const sortedPrompts = [...prompts].sort((first, second) => {
+    const firstCreated = first.metadata?.createdAt ?? "";
+    const secondCreated = second.metadata?.createdAt ?? "";
+    return secondCreated.localeCompare(firstCreated);
+  });
+
+  sortedPrompts.forEach((prompt) => {
     const card = document.createElement("article");
     card.className = "prompt-card";
 
@@ -69,9 +151,8 @@ function renderPrompts() {
     remove.textContent = "Delete";
     remove.setAttribute("aria-label", `Delete ${prompt.title}`);
     remove.addEventListener("click", () => {
-      prompts = prompts.filter((item) => item.id !== prompt.id);
+      savePrompts(prompts.filter((item) => item.id !== prompt.id));
       notes = notes.filter((note) => note.promptId !== prompt.id);
-      savePrompts();
       saveNotes();
       renderPrompts();
     });
@@ -97,9 +178,9 @@ function renderPrompts() {
       star.setAttribute("aria-label", `Rate ${value} out of 5 stars`);
       star.setAttribute("aria-pressed", String(value === currentRating));
       star.addEventListener("click", () => {
-        prompt.rating = value;
-        savePrompts();
-        renderPrompts();
+        savePromptChange(prompt, libraryError, (updatedPrompt) => {
+          updatedPrompt.rating = value;
+        });
       });
       rating.append(star);
     }
@@ -111,9 +192,9 @@ function renderPrompts() {
       clearRating.textContent = "Clear";
       clearRating.setAttribute("aria-label", `Clear rating for ${prompt.title}`);
       clearRating.addEventListener("click", () => {
-        delete prompt.rating;
-        savePrompts();
-        renderPrompts();
+        savePromptChange(prompt, libraryError, (updatedPrompt) => {
+          delete updatedPrompt.rating;
+        });
       });
       rating.append(clearRating);
     }
@@ -223,7 +304,7 @@ function renderPrompts() {
     });
     notesSection.append(addForm);
 
-    card.append(top, preview, rating, notesSection);
+    card.append(top, preview, renderMetadata(prompt), rating, notesSection);
     promptList.append(card);
   });
 }
@@ -233,11 +314,18 @@ let editingNoteId = null;
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const title = titleInput.value.trim();
-  const content = contentInput.value.trim();
-  if (!title || !content) return;
+  const content = contentInput.value;
 
-  prompts.unshift({ id: crypto.randomUUID(), title, content });
-  savePrompts();
+  promptError.textContent = "";
+  try {
+    if (!title || !content.trim()) throw new Error("Enter a prompt title and content.");
+    const metadata = createPromptMetadata(form, content);
+    savePrompts([{ id: crypto.randomUUID(), title, content, metadata }, ...prompts]);
+  } catch (error) {
+    promptError.textContent = `Could not save prompt: ${error.message}`;
+    return;
+  }
+
   renderPrompts();
   form.reset();
   titleInput.focus();
