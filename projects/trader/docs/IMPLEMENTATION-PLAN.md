@@ -18,7 +18,7 @@
 3. Every phase ends with an **exit gate** — a checklist. If any item fails, stop, fix it, or drop the strategy. Do not work around a failed gate.
 4. Ask Vadim only for the decisions listed in Section 2. Everything else, decide from this plan and record the decision in `DECISIONS.md`.
 5. Never invent a return claim, a price, a leverage cap, or a Hyperliquid field. Verify every Hyperliquid fact live via `meta` / docs before coding against it. If a source in this plan conflicts with the live API, the live API wins — record the correction.
-6. Never put a key in code, in git, in a log, or in a skill file. API wallet only, never a main wallet key. See Section 9.
+6. Never put a key in code, in git, in a log, or in a skill file. For signing, use an API wallet only. See Section 17.
 7. Keep a running log: `IMPLEMENTATION-LOG.md` — date, phase, what was built, what was tested, what failed, what changed.
 
 ## Table of contents
@@ -144,10 +144,13 @@ Trader — ONE proposal, or HOLD / NO TRADE
 Risk Team — Stage 2: Aggressive / Neutral / Conservative debate
   |
   v
-Deterministic Risk / Portfolio Gatekeeper (hard-coded, can veto everything)
+Deterministic Risk / Portfolio Gatekeeper (sizes and validates)
   |
   v
-Fund Manager — approve, reduce, or veto. No approval = no trade.
+Fund Manager — recommend as-is, reduce, or veto
+  |
+  v
+Validated order ticket → Vadim approves the exact ticket in supervised mode
   |
   v
 Execution & Reconciliation Service (deterministic, not LLM)
@@ -162,14 +165,15 @@ Journal / Evaluation + Post-Trade Reviewer + Backtest Skeptic
 
 **Model tiering:** Cheap/fast model for watcher + retrieval. Reasoning model for Trader / Risk / Fund Manager. Pin the tier per role in config. Do not let every agent use the most expensive model.
 
+**First desk experiment:** The full graph is the target design. In Phase 3, compare the deterministic strategy, a single analyst, and a small desk (technical + funding analysts, bull/bear review and synthesis) before expanding. Give each variant the same point-in-time input snapshots, risk rules, fill model and evaluation windows. See Section 18 for the evaluation gate.
+
 ---
 
 ## 4. Repository layout
 
 ```
 hyperliquid-trading-bot/
-  README.md                  # design (this plan's source)
-  IMPLEMENTATION-PLAN.md     # this file
+  README.md                  # project overview
   DECISIONS.md               # every decision, date, who made it
   IMPLEMENTATION-LOG.md      # running log
   MANDATE.md                 # mandate brief v1.0, Vadim-approved
@@ -206,13 +210,13 @@ hyperliquid-trading-bot/
   tests/
     unit/                    # indicators, sizing, gate, rounding, funding
     integration/             # testnet paper, reconciliation, kill switch
-    backtest/                # forward-mask, look-ahead, intrabar
+    backtest/                # future-change, execution timing, intrabar
   data/
     candles/                 # Parquet, UTC timestamps, closed candles only
     journals/                # JSONL, append-only
   docs/
+    IMPLEMENTATION-PLAN.md   # this file
     HYPERLIQUID-REFERENCE.md
-    HONEST-BACKTEST.md
     TOOLS.md
     RESEARCH.md
 ```
@@ -257,7 +261,7 @@ npm install pg
 npm install -D typescript @types/node vitest tsx eslint prettier
 ```
 
-**Do not install:** a trading MCP (GigabrainGG, Dakkshin, erscoder) without reading its code first and getting Vadim's approval. Read-only MCPs (kitsune-de, Bitquery, Hyperdash, Ironflow) are safe for research.
+**Research references:** Adapt the playbook's `research-analyst`, `backtest-reviewer`, and `risk-officer` as project-specific role instructions (Sections 7, 13 and 22). See [TOOLS.md](TOOLS.md#quantsmd-bundle-what-we-use) for the resource choices. Keep Claude Code hooks and broker MCPs out of the trading path; the service enforces its own limits. Optional read-only research MCPs are separate from data ingestion and execution.
 
 ---
 
@@ -270,15 +274,17 @@ Every schema below is a Zod schema in `src/graph/state.ts` or `src/agents/schema
 ```ts
 Candle = {
   symbol: string,            // "BTC", "xyz:NVDA"
-  timeframe: "15m" | "1h" | "4h" | "1d",
-  openTime: string,          // ISO, UTC
-  closeTime: string,         // ISO, UTC — candle is closed only if closeTime <= now
-  open: string, high: string, low: string, close: string, // decimal strings, as Hyperliquid returns
+  timeframe: "1m" | "15m" | "1h" | "4h" | "1d",
+  openTime: string,          // ISO, UTC, inclusive interval start
+  closeTime: string,         // ISO, UTC, exclusive interval end
+  open: string, high: string, low: string, close: string, // normalized decimal strings
   volume: string,
   source: "hyperliquid" | "hyperdash" | "0xarchive",
   isClosed: true,            // must be true; unfinished candles are never stored as signals
 }
 ```
+
+Use 1m bars for replay and intrabar checks. A bar is eligible only after it has closed **and** was available by the decision timestamp. Preserve source time and availability time in the snapshot manifest or input records; historical publication delays and late data must be explicit.
 
 ### 6.2 IndicatorSet (precomputed, deterministic)
 
@@ -323,7 +329,7 @@ TAReport = {
   setup: string | null, invalidation: number | null,
   confidence: number, // 0-100
   whatWouldChangeMyMind: string,
-  evidence: string[], timeframe: string, dataQualityFlags: string[],
+  evidence: string[], dataQualityFlags: string[],
 }
 // A report without setup + invalidation + timeframe + uncertainty is incomplete.
 ```
@@ -375,7 +381,7 @@ ResearchPlan = {
 TradeProposal = {
   symbol: string, direction: "long" | "short",
   entryType: "limit" | "market", entryPrice: number,
-  sizeNotional: number, leverage: number,
+  leverage: number, // requested; checked by the deterministic gate
   stop: number, target: number[], // ATR-based stop, at least one target
   timeHorizon: string, invalidation: number,
   confidence: number, // 0-100
@@ -385,18 +391,26 @@ TradeProposal = {
 // If no edge, Trader returns HOLD / NO TRADE — that is a valid, common output.
 ```
 
-### 6.10 RiskDecision / ApprovedOrder / Fill / JournalEntry
+### 6.10 Risk, order approval, fills and journal
 
 ```ts
 RiskDecision = { approved: boolean, approvedSizeNotional: number, reason: string,
   checks: Record<string, boolean>, // every hard limit, pass/fail
   liquidationPrice: number, fundingCost: number }
-ApprovedOrder = TradeProposal & { approvedBy: "fund-manager", approvedAt: string, clientOrderId: string }
+FundManagerDecision = { action: "as-is" | "reduce" | "veto", reason: string,
+  reducedSizeNotional: number | null }
+OrderTicket = { ticketId: string, clientOrderId: string, proposal: TradeProposal,
+  network: "mainnet" | "testnet", size: string, sizeNotional: number,
+  orderParameters: Record<string, unknown>, // validated exchange-facing parameters after rounding
+  configVersion: string, expiresAt: string } // produced and journaled by deterministic code
+ApprovedOrder = { ticket: OrderTicket, approvedBy: string, approvedAt: string }
 Fill = { clientOrderId: string, exchangeOrderId: string, symbol: string, side: string,
-  fillPrice: number, fillSize: number, fee: number, fundingPaid: number, timestamp: string }
+  fillPrice: number, fillSize: number, fee: number, timestamp: string }
 JournalEntry = { id: string, timestamp: string, type: string, payload: Record<string, unknown>,
   prevHash: string, hash: string } // append-only, hash-chained, never edited
 ```
+
+In supervised mode only the authenticated human approval path creates an `ApprovedOrder` for a stored ticket. The Fund Manager can propose a smaller size; deterministic code rebuilds and rechecks the ticket before it is shown for approval. Any later order-field change requires a new ticket and approval. Journal hourly funding settlements separately from fill events.
 
 ---
 
@@ -494,7 +508,7 @@ For each role: purpose, inputs, tools allowed / forbidden, output schema, approv
 - **Approval boundary:** Can propose. Cannot approve its own proposal, cannot execute.
 - **Model tier:** Reasoning model.
 - **Failure mode:** No edge → HOLD. Missing invalidation → proposal rejected.
-- **Success criteria:** Every proposal has entry type, size, ATR-based stop, target(s), horizon, invalidation, confidence, strategy ID.
+- **Success criteria:** Every proposal has entry type, stop, target(s), horizon, invalidation, confidence and strategy ID. Deterministic risk code computes the final size.
 
 ### 7.12 Risk Team — Aggressive / Neutral / Conservative debate (Stage 2)
 - **Purpose:** Three stances debate the proposal against hard limits. Aggressive asks what upside is missed, Conservative asks what kills the account, Neutral mediates.
@@ -511,19 +525,19 @@ For each role: purpose, inputs, tools allowed / forbidden, output schema, approv
 - **Inputs:** `TradeProposal`, live positions, live account state, hard limits, data freshness.
 - **Tools allowed:** Deterministic code only. **Forbidden:** Any LLM call.
 - **Output:** `RiskDecision` (Section 6.10) — approved boolean, approved size, reason, per-check pass/fail, liquidation price, funding cost.
-- **Approval boundary:** This is the gate. No proposal reaches Execution without `approved: true` here AND Fund Manager approval.
+- **Approval boundary:** No order reaches Execution without a passing deterministic check for the exact ticket, the Fund Manager recommendation in the LLM desk path, and human approval in supervised mode.
 - **Failure mode:** Fail closed. Stale data, unexpected position, missing field, timeout → reject, halt new orders, alert Vadim.
 - **Success criteria:** Gate is tested in the paper/live path, not only in backtest. A test order exceeding a cap is rejected in paper mode, with a log entry. See Section 11.
 
 ### 7.14 Fund Manager / Portfolio Manager
-- **Purpose:** Final approver. Reviews risk debate, can approve as-is, approve reduced size, or veto. Owns portfolio view: correlation, total exposure, cash reserve.
+- **Purpose:** Final advisory review. Weighs the risk debate and portfolio view: correlation, total exposure, cash reserve.
 - **Inputs:** `TradeProposal`, `RiskDecision`, risk debate summary, portfolio state.
 - **Tools allowed:** Portfolio calculator (deterministic, read-only).
-- **Output:** `ApprovedOrder` or `VETO {reason}`. Only this output reaches Execution.
-- **Approval boundary:** Final approval. Cannot expand universe, size, or leverage beyond hard limits.
+- **Output:** `FundManagerDecision` (Section 6.10), with a reason and, if reducing, a lower notional ceiling.
+- **Approval boundary:** Can veto or recommend a reduction. Cannot create an approved order, replace human approval, or expand universe, size or leverage.
 - **Model tier:** Reasoning model.
 - **Failure mode:** Veto is valid. No approval = no trade.
-- **Success criteria:** Every approval is logged with reason; BTC + NVDA long is treated as correlated, not two independent bets.
+- **Success criteria:** Every recommendation is logged with its reason; BTC + NVDA long is treated as correlated, not two independent bets.
 
 ### 7.15 Execution & Reconciliation Service (NOT an LLM)
 - **Purpose:** Order placement, fills, cancellations, position checks — in deterministic software.
@@ -545,8 +559,8 @@ For each role: purpose, inputs, tools allowed / forbidden, output schema, approv
 - **Success criteria:** Every LLM call is logged with timestamp, inputs, outputs, and later scored. A model that sounds sure and a model that is right look identical until scored.
 
 ### 7.17 Post-Trade Reviewer + Backtest Skeptic + Backtest / Quant Researcher (offline only)
-- **Post-Trade Reviewer:** Daily review — did the trade follow the plan, was slippage within model, did funding eat the edge?
-- **Backtest Skeptic:** Tries to kill every strategy — look-ahead check, walk-forward, random-entry baseline, permutation test. A strategy that cannot survive the skeptic does not go live.
+- **Post-Trade Reviewer:** Daily review — grade rule adherence separately from net P&L, then explain slippage, funding and missed fills against the frozen assumptions.
+- **Backtest Skeptic:** Independent, read-only review. Receive the approved spec, data manifest, code, trial ledger, and reproducible report in a fresh context. Report findings before the author fixes anything; use the evidence table and verdict in Section 13.5.
 - **Backtest / Quant Researcher:** Generates and validates rules offline; runs walk-forward, random-entry, beta-strip, parameter stability. Never trades, never changes live rules. The Skeptic keeps the veto.
 - **Approval boundary:** Skeptic can veto a strategy. Researcher can propose. Neither can trade.
 - **Model tier:** Cheap/fast for Researcher; reasoning model for Skeptic.
@@ -688,7 +702,7 @@ This is the most important code in the system. It is **not** an LLM. It is pure 
 | Max concurrent positions | 1 in v1 | Increase only with Fund Manager + Vadim approval |
 | Max total exposure | 3x equity (v1, = 1 position × 3x) | Portfolio-level, not per-trade |
 | Allowed markets | BTC only in v1 | Allowlist, not blocklist — anything not listed is rejected |
-| Funding cost cap | Funding >25% of expected edge → reduce or reject | In dollars, per planned hold |
+| Funding cost cap | Funding >25% of expected edge → reduce or reject | Compare cost and edge at the same size and horizon; a smaller order must pass on recalculation |
 | Liquidation buffer | At least 3× ATR from entry to liquidation price (swing) | Compute and log for every proposal |
 | Stale data threshold | Quotes/candles/funding/positions older than [set in config, e.g. 60s for 1h, 5 min for 4h] → fail closed | No new orders |
 | Max drawdown (paper/live) | [Vadim to set, e.g. 10% from peak] → halt, review | Kill switch triggers automatically |
@@ -713,9 +727,10 @@ If any check fails, the gate returns `approved: false` with the reason. The prop
 ### 11.3 Sizing
 
 - Size from ATR: stop = 1.5× ATR(14) on the setup timeframe, risk = fixed % of equity.
-- `size = riskAmount / |entry - stop|`, capped by max notional and max leverage.
+- Compute planned and stressed stop loss per unit. Include entry/exit fees and adverse stop slippage in the stressed loss, then divide the risk budget by that loss, cap by notional and available margin, round size down, and recheck the final order. A stop does not guarantee the planned loss.
 - If size cannot be computed (missing ATR, missing entry, missing stop), ask — do not guess. In code, that means reject.
 - Position sizing is deterministic. The LLM proposes direction and invalidation; code computes size.
+- Give the advisory risk reviewer each configured limit, the current and post-trade exposure, and the deterministic calculations behind each result. Report historical adverse BTC moves and elevated-volatility scenarios in dollars and percent of equity. Correlation stress is for multi-position portfolios; the playbook's sample equity limits do not set this project's limits.
 
 ### 11.4 Kill switch
 
@@ -739,14 +754,16 @@ If any check fails, the gate returns `approved: false` with the reason. The prop
 ### 12.1 Order lifecycle
 
 ```
-Propose → Gate → Fund Manager approve → Place → Fill / Partial / Reject
+Propose → Gate → Fund Manager recommendation → Validated ticket → Human approval
+  → Recheck the ticket and current risk → Place → Fill / Partial / Reject
   → Set stop / take-profit immediately after entry
   → Reconcile → Manage (trail only on closed-bar data) → Exit → Post-trade review
 ```
 
 ### 12.2 Rules
 
-- Every order gets a client order ID (idempotency key). Retries use the same ID; the exchange must not receive a duplicate order.
+- Every order gets a client order ID. Persist the approval and claim the ticket for submission atomically before sending so duplicate callbacks or concurrent workers cannot create another order. For a timeout or unknown result, reconcile by client order ID before deciding whether a retry is safe; never assume that retrying the same ID is enough.
+- Dry run builds and journals the exact sized order, including target network and per-check risk results. Use the same gate and sizing code as testnet; do not call an exchange write from dry run.
 - Order types in live code must match order types in the backtester (market vs limit vs TWAP, TIF Gtc/Ioc/Alo).
 - Place stop/take-profit immediately after entry. Never leave a position without a stop.
 - Never re-size a trade because the price moved while it was placing it.
@@ -769,45 +786,49 @@ A backtest that lies is worse than no backtest.
 
 ### 13.1 Write the spec first
 
-Before any code, write a one-page strategy spec (Appendix A). Every rule must be writable as: "if X at close of bar t, then Y at open of bar t+1". If a rule cannot be written that way, it is not a rule yet.
+Before writing strategy code, approve a one-page strategy spec (Appendix A): why the edge could exist, the exact rules and timing, the data and costs, the benchmark, and the result that would kill the idea.
 
 - Start with the simple rule-based version first. Do not stack indicators or add ML to a strategy without a demonstrated edge. If a simple rule has no edge, adding a model usually just gives a more complicated way to overfit.
 - Keep the parameter count low. More than about 4 optimisable parameters is a strong overfit suspect.
+- Before opening the final holdout, freeze the candidate, date windows, parameter grid, scoring metric, and reject criteria. Log every evaluated strategy variant and parameter set, including discarded trials. Save the spec revision, code revision, input snapshot ID, cost assumptions, seeds and rerun command with the result.
 - Test each market separately. No transfer assumed.
 
 ### 13.2 Execution model — no free fills
 
-- **Fills:** next-bar open, not bar close. A signal computed at close of bar t can only fill at bar t+1.
+- **Fills:** a signal computed at close of bar t cannot fill on bar t. Use the next eligible bar open as the earliest bar-based execution event; model latency, price bounds and order type before deciding whether it fills.
 - **Fees:** maker/taker as per Hyperliquid fee tier, on notional, every trade.
-- **Slippage:** modelled, not zero. Spread + bps slippage by symbol liquidity (BTC tight, thin `xyz:` names wide). Test sensitivity: if the edge disappears at +5 bps slippage, there is no edge. Report at +10 bps as well.
-- **Funding:** charged hourly on notional, long/short sign correct. A 3-day hold can lose ~18% of 1R to funding alone at some rates.
+- **Slippage:** model spread, impact and delay without double-counting costs already reflected in book-based fill prices. Report base assumptions, +5/+10 bps slippage, and a separate 2× trading-cost run (fees, spread and slippage, without doubling historical funding). The strategy fails if its edge disappears at +5 bps.
+- **Funding:** apply settled funding once per settlement to the position held at that instant, with the correct sign. Keep predicted or sampled funding separate from settlement rates. If the settlement oracle price is unavailable, label the proxy and test sensitivity; missing required funding is a data-quality failure.
 - **Latency and missed/partial fills:** model latency, queue position, partial fills capped at book size.
 - **Intrabar simulation:** do not rely on candle-level tests alone. Step through 1-minute candles inside each 4h bar for swing, or tick/1m data for intraday. If stop and target both fall inside one candle, assume the worse fill (or coin-flip it and report both). Do not assume the favourable order.
 - **Liquidity filter:** exclude pairs with < $10M daily volume in the test period.
 
 ### 13.3 Look-ahead — the traps that produce 93% win rates
 
-- Never use `ATR(t)`, `RSI(t)`, or any indicator computed from bar t to decide an entry or stop *in* bar t. Use `t-1` values only.
+- A decision at the completed close of bar t may use that bar's indicators once available. It cannot use them for a fill *inside* bar t. Use only higher-timeframe bars that were already closed and available at the same decision timestamp.
 - Never move a stop based on data after entry that the live bot would not have had. Lock the stop at entry, trail only on closed-bar data.
-- Never use daily ATR for an intraday stop without lagging it a full day.
+- For intraday stops using daily ATR, use the latest completed daily bar available at the decision time. Apply the same availability rule to funding, news and other external inputs; preserve event and publication times separately.
 - Never optimise a parameter on the full dataset and then report performance on that same dataset.
-- The Backtest Skeptic runs a forward-mask unit test: shift all indicator inputs by one bar and confirm the result changes in the expected direction; if it does not change, the test is leaking.
+- **Future-change test:** change data strictly after cutoff D and assert that features, signals, orders and fills through D are identical. Also replay the input truncated at D and compare the same prefix; this catches logic that treats the last available row as a completed session. Include a cutoff inside a higher-timeframe bar and a fixture proving that a next-bar entry cannot fill on its signal bar.
 
-### 13.4 Validation suite (all required, in order)
+### 13.4 Validation suite
+
+Run the development checks below before opening the final holdout. Score the frozen candidate on that holdout once. A failed candidate can return to development, but its opened holdout becomes development data.
 
 | Test | Pass criteria |
 |---|---|
-| Hold-out 20–30% untouched, reported separately | Hold-out performance reported; once you look at hold-out and modify the strategy, that period is no longer out-of-sample |
-| Walk-forward | Optimise on window 1, test on window 2, roll forward, stitch only OOS segments. Walk-Forward Efficiency (OOS/IS): >0.80 excellent, 0.50–0.80 acceptable, <0.20 likely overfit |
+| Walk-forward | In the development period, freeze parameters per fold using past data only; stitch non-overlapping test segments. Allow past bars for warm-up, exclude outcomes that cross into the test window from training, and document how open positions at boundaries are handled. Report the selected parameters and results per fold. |
 | Parameter stability ±20% | Flat, broad plateau. A sharp spike, or 30%+ drop from a small change, is a fragility warning. Record optimal params per window; stable params stay close |
 | Random-entry baseline, 500–1,000 runs | Freeze exits/stops/targets/costs/market/timeframe/trade count, replace entries with random times. Real result beats 95%+ of random runs, or drop/rework. Also test no-trade and a basic rule (e.g. EMA crossover) |
-| Beta-strip | Subtract market return (buy-and-hold BTC for crypto, buy-and-hold SP500 for stock perps). If the edge disappears, it was market exposure, not a signal. Report beta-stripped return and Sharpe alongside raw |
+| Market exposure | Report buy-and-hold separately. Fit beta on the training period and subtract `beta × benchmark return` on the following test window using matched return timestamps. Report the resulting return and Sharpe alongside raw results. |
 | Fixed-horizon entry test | Replace exits with close after 1, 5, 10, 20 bars, measure move in ATR units, compare to average move. Entry should show up across nearby horizons, not one cherry-picked horizon |
-| Permutation / shuffle | Shuffle trade returns, re-compute Sharpe. If shuffled Sharpe is close to real Sharpe, the edge is likely noise |
+| Synthetic no-edge check | Run the same engine on several seeded random walks. Report the distribution versus baseline and investigate systematic apparent edge; a single winning seed is not a failure. Use block resampling for uncertainty where dependence matters; shuffling a fixed return series leaves ordinary Sharpe unchanged. |
 | Regime split | Report bull / bear / range separately. A one-regime strategy is labelled as such |
+| Multiple testing | Report the trial count and a selection-adjusted Sharpe measure (e.g. Deflated Sharpe Ratio), with assumptions stated. Sparse trades, dependent returns or correlated trials limit the strength of the inference. |
 | Freeze predictions | Write the call, timestamp, entry, stop, target, invalidation to the journal at decision time, do not edit after. Time-ordered testing only, log every decision for replay |
+| Final holdout | Reserve the latest 20–30% when defining the study. Report separately, using the frozen rule and rejection criteria. If there is too little data or too few trades for the planned inference, report inconclusive. |
 
-**Metrics to report (never gross return alone):** net return after all costs, Sharpe, Sortino, max drawdown, profit factor, win rate, expectancy in R, number of trades, average holding time, funding paid, slippage paid.
+**Metrics to report:** net return after all costs, CAGR, volatility, Sharpe, Sortino, max drawdown and its duration, turnover, profit factor, win rate, expectancy in R, trade count, holding time, fees, funding and slippage. State the return frequency and annualization (e.g. UTC daily returns with 365 periods/year for BTC), sample sizes, and whether each dataset is historical or simulated. Report development, walk-forward and final holdout separately.
 
 ### 13.5 What kills a strategy (Skeptic checklist)
 
@@ -819,15 +840,13 @@ Before any code, write a one-page strategy spec (Appendix A). Every rule must be
 - Edge disappears out-of-sample or in walk-forward.
 - Strategy was tuned on the same data it is evaluated on.
 
-If any box is ticked, the strategy does not go live. Fix it or drop it.
+The independent reviewer records **check / pass, fail or inconclusive / evidence (file and line or run metric) / remedy**, plus the highest-value next test. Only a pass with no unresolved material finding advances the strategy to paper. Fixes require a fresh review; opening the holdout and then changing the rule requires new unseen data.
 
 ### 13.6 Data for backtesting
 
-- **Sources:** Hyperliquid official candles (last 5,000 per market/interval, no book history), Hyperdash, 0xArchive, official S3/Parquet dumps, Hugging Face microstructure datasets.
-- **0xArchive caveat:** L2/trades from 15 Apr 2023, funding/OI from 20 May 2023, candles from 22 Mar 2025, L4 from 11 Mar 2026. Free 30 days, Build $49/month. 5.4s book cadence before June 2026 cannot model queue position; sub-second fastBook only last ~3 months.
-- **Hyperdash:** Funding, OI, liquidations, L2/L4, candles, wallet PnL. Read-only MCP, plans from $20/month, L4 on Growth plan and up. Covers HIP-3 too.
-- **Official S3 archive:** Free data, requester-pays egress ~$0.09/GB, L2 snapshots from 2023.
-- **Storage:** Parquet files for v1, Postgres for journal/checkpointer. Store cleaned OHLCV + funding + OI together, UTC timestamps, closed candles only.
+- **BTC v1:** Use Hyperliquid Info for recent read-only checks and hourly `fundingHistory`. For a long replay, use [0xArchive candle REST](https://docs.0xarchive.io/rest-api/candles) to pull 1m BTC perp bars, then aggregate once to 15m/1h/4h. Compare timestamps, volume and OHLC over an overlap with native candles; liquidation bars can differ. Keep a consistent bar definition within a study.
+- **Coverage:** The native candle API has a rolling 5,000-bar cap per interval (about 3.5 days at 1m or 52 days at 15m). 0xArchive documents core perp candles from March 22, 2025; confirm BTC coverage and gaps before paying. Add historical trades or book data only if the planned fill model needs them. Verify cadence and depth for the exact route and period before claiming queue-level realism. See [TOOLS.md](TOOLS.md#historical-data-and-backtesting) for provider options.
+- **Reproducibility:** Save immutable UTC Parquet snapshots with venue, symbol, source/route, query window, normalization version, schema/units, availability and gap policy, row counts and file hashes. Validate duplicate/off-grid bars, invalid OHLC, negative volume, gaps and stale runs. Distinguish a no-trade bar from missing coverage; never invent trades or depth. Use Postgres for journal/checkpointer state.
 
 ---
 
@@ -840,9 +859,9 @@ Do not skip a stage.
 - Exit gate: Watcher runs, alerts fire, TA reports are correct, no order function exists in the code path.
 
 ### Stage 1 — Paper trading, testnet, 4–12 weeks
-- Testnet Hyperliquid, same rules, same sizing scaled. Humans in the loop for approvals.
-- Compare live fill prices vs backtest assumptions weekly. If slippage or funding is materially worse, stop and re-model — do not adjust the backtest to match.
-- Paper fills and real fills are different animals, especially on thin perps. Treat early paper results as inconclusive, even if they look good.
+- Start with a dry run that journals decisions but sends no orders. Then use Hyperliquid testnet with the same approved rules, scaled size and per-ticket human approval. Phase 1 testnet smoke orders exercise plumbing and do not count toward the paper window.
+- Each week compare paper and frozen backtest results over the same dates. Explain the largest gaps using signal match, fill rate, partial/missed fills, fee and funding breakdown, latency, and side-adjusted slippage versus the decision-time mid. Keep the original report when recalibrating; a material strategy or execution-model change starts a new evidence window.
+- Use testnet to validate order lifecycle and recovery. Report testnet fill and funding differences separately from mainnet market assumptions; testnet results do not establish mainnet liquidity.
 - Exit gate: 4–12 weeks complete, weekly fill-vs-assumption reports filed, no gate bypass, kill switch tested, journal complete.
 
 ### Stage 2 — Limited live, strict caps only
@@ -854,7 +873,7 @@ Do not skip a stage.
 - Scale only if live fills match backtest assumptions. Any material deviation = pause and re-model.
 - Exit gate: Vadim approves scaling in writing, per symbol and size cap.
 
-**Pre-live checklist:** `PRE-LIVE-CHECKLIST.md` — sections A–G, no item optional. If any box in A–D is unticked, do not go live. If any box in E–F is unticked, do not scale. If any box in G is unticked, do not trade live at all.
+**Pre-live checklist (planned deliverable):** Create `PRE-LIVE-CHECKLIST.md` before formal paper trading. Cover strategy validation, security/config, risk and kill-switch drills, execution/reconciliation, paper evidence, operations/incident drills and written approvals. Mark separately which checks gate paper, first live orders and scaling; attach evidence for every applicable check before advancing. The playbook recommends at least three months of frozen paper rules before considering live; use that as a review benchmark within this project's staged rollout.
 
 ---
 
@@ -865,6 +884,7 @@ Do not skip a stage.
 - Every agent output, every proposal, every gate decision, every fill, every LLM call (timestamp, inputs, outputs) is logged to an append-only, hash-chained journal (JSONL).
 - Journal write failure → halt new orders. No audit trail = no trading.
 - Freeze predictions: write the call, timestamp, entry, stop, target, invalidation at decision time, do not edit after. This is pre-registration, and it is what makes later scoring honest.
+- Capture inputs and positions/equity before the decision, checks and approval, decision-time and send-time quotes, submissions and fills, fees and funding, and the resulting positions/equity. Include skipped decisions and reasons. Derive the human trade-review view from those events: planned vs actual entry/exit and stop, risk at entry, net P&L in dollars and R, rule adherence, rationale and lesson. The playbook workbook is a layout reference; fees, funding and partial fills come from the journal.
 
 ### 15.2 Scored episodic memory (not a blind diary)
 
@@ -907,7 +927,7 @@ Each agent lives inside a programmable harness — policy specification, executi
 
 ### 16.2 Alerts
 - Telegram bot: watcher alerts, approval checkpoint, kill-switch alert, daily summary.
-- Approval checkpoint: in v1 supervised mode, Vadim approves each trade via Telegram / dashboard. The approval must reference the exact `TradeProposal` (client order ID, symbol, size, stop, target).
+- Approval checkpoint: in v1 supervised mode, authenticate Vadim's approval via Telegram/dashboard and bind it to the immutable `OrderTicket` (network, symbol, side, order type/price, final size, leverage, stop, targets, expiry and config version). Execution rejects stale, consumed or changed tickets and rechecks current risk immediately before submission. A chat message such as `SEND` or an LLM's recommendation is not an approval record.
 - Daily summary: trades, fills vs assumptions, funding paid, journal score, open positions.
 
 ### 16.3 n8n hybrid (optional, recommended for alerts/approval)
@@ -916,8 +936,8 @@ n8n can run the outer layers, not the whole desk.
 
 | Layer | Where |
 |---|---|
-| Watcher polling, funding/OI alerts, research summaries, journal logging to Postgres, Telegram approval checkpoint | n8n (Schedule + HTTP Request + AI Agent + Telegram) |
-| Debate, Trader, Risk gate, execution, reconciliation, kill switch, backtester | TypeScript service (LangGraph.js + SDK + deterministic risk engine) |
+| Optional polling, alerts, summaries and Telegram approval relay | n8n |
+| Debate, Trader, risk gate, authenticated approval record, execution, reconciliation, kill switch, journal and backtester | TypeScript service |
 | Communication | n8n calls the TS service via webhook/HTTP, or the TS service calls n8n for alerts/approval |
 
 **n8n limits to respect:**
@@ -935,6 +955,7 @@ n8n can run the outer layers, not the whole desk.
 
 ### 17.1 Secrets
 - API wallet key only, in Secure Vault / env, never in code, git, logs, or skill files.
+- Market-data keys are read credentials separate from the exchange signer. Only the data process gets provider keys; only the execution process gets the exchange signing key. Research roles receive sourced snapshots or explicitly allowed read tools.
 - No secrets in `.env.example` — placeholders only.
 - Key rotation: record the rotation date in `DECISIONS.md`; rotate after any incident, and at least every 90 days in live.
 - If a key is ever logged or committed, revoke it immediately, rotate, and record the incident.
@@ -961,6 +982,7 @@ n8n can run the outer layers, not the whole desk.
 **Deliverables:**
 - `DECISIONS.md` with Section 1.3 answered or defaults confirmed
 - `MANDATE.md` v1.0, Vadim-approved
+- Draft the BTC research question and rejection criteria before choosing data; record the intended lookback, warm-up, evaluation windows and approval of any data spend.
 - Repo layout from Section 4, `package.json` with pinned versions, `tsconfig.json` strict, CI (typecheck + lint)
 - `.env.example`, Docker file, `docker-compose.yml` (app + Postgres)
 - Hyperliquid testnet account + API wallet created by Vadim, key in Secure Vault (implementing agent never sees the key)
@@ -980,38 +1002,39 @@ n8n can run the outer layers, not the whole desk.
 - `src/cli/` — `status`, `kill`, `paper` commands
 **Tests:**
 - Unit: indicators vs TA-Lib (epsilon ≤1e-6), sizing math, rounding (szDecimals/tick), funding formula, gate rejects every over-limit test order
-- Integration (testnet): place a $1 paper order, fill, set stop, cancel, reconcile, kill switch halts new orders
-- Forward-mask: shifting indicators by one bar changes the result as expected
+- Integration: dry-run makes no exchange writes. Then, with explicit approval, submit a testnet smoke order at a valid test size; exercise fill, stop, cancel, reconciliation and kill switch without model involvement.
+- Point-in-time data: closed-bar alignment, availability timestamps and future-change/truncated replay checks.
 **Exit gate:** All unit + integration tests pass; gate rejects 100% of over-limit test orders in the paper path; kill switch tested on testnet and logged; journal is hash-chained and complete.
 **Do not proceed if:** Any indicator fails validation, the gate can be bypassed, or reconciliation drift is non-zero after a cycle.
 
 ### Phase 2 — Backtest harness + first strategy (Weeks 5–7)
 **Goal:** A backtester that lies to no one, and one strategy spec tested honestly.
 **Deliverables:**
-- `src/backtest/` — event-driven engine, cost model (fees, spread, slippage, funding, latency, partial fills), intrabar 1m simulation, walk-forward, random-entry (500–1,000 runs), beta-strip, fixed-horizon, permutation, regime split, report generator
-- `strategies/btc-swing-v1.md` + `btc-swing-v1.ts` — one-page spec, pure rule functions, ≤4 parameters
-- Backtest report for BTC swing v1, with all metrics in Section 13.4, and a Skeptic report
+- `src/backtest/` — event-driven engine with intrabar 1m replay, cost stress, walk-forward, random-entry and synthetic no-edge checks, beta adjustment, fixed-horizon and regime checks, and reproducible reports (Section 13)
+- `strategies/btc-swing-v1.md` + `btc-swing-v1.ts` — approved one-page spec before strategy code, pure rule functions, ≤4 tunable parameters
+- Pinned data manifest, complete trial ledger, backtest report for BTC swing v1, separately scored final holdout and independent Skeptic verdict
 **Tests:**
-- Backtest engine: next-bar fills only, funding charged hourly, slippage sensitivity +5/+10 bps, intrabar stop-vs-target assumes worse fill
-- Forward-mask unit test passes
+- Backtest engine: no same-bar fills, hand-checked fee/funding cases, +5/+10 bps and 2× cost runs, intrabar stop-vs-target assumes worse fill
+- Future-change and truncated replay tests pass
 - Random-entry baseline runs and ranks the real result
 **Exit gate:** Backtest report is complete; Skeptic report is filed; if the strategy fails any test in Section 13.5, it is dropped or reworked — **do not proceed to Phase 3 with a failed strategy and hope the LLM will fix it.**
 **Do not proceed if:** The strategy was tuned on the same data it is evaluated on, or the hold-out was touched before the final report.
 
 ### Phase 3 — LLM desk: watcher, analysts, debate, trader, risk, fund manager (Weeks 8–11)
-**Goal:** The full desk runs on paper, with structured handoffs, bounded debates, and a deterministic gate that can veto everything.
+**Goal:** Run the first desk variants in replay/shadow mode and measure what the extra roles add before paper use.
 **Deliverables:**
-- `src/agents/` — all 17 roles in Section 7, each with a Zod schema, a system prompt (Appendix C), a model tier, and a failure mode
-- `src/graph/desk.ts` — LangGraph.js StateGraph: Watcher → Analysts (parallel) → Bull/Bear debate → Risk Stage 1 → Trader → Risk Stage 2 → Gate → Fund Manager → Execution → Journal
-- Checkpointer: Postgres, state saved after every node, human-in-the-loop interrupt for Fund Manager approval in supervised mode
+- `src/agents/` — start with the Phase 3 experiment in Section 3. Give each active role a schema, instruction, evidence requirements, permissions, model tier and failure outcome. Add roles from Section 7 only with a reason and comparison.
+- `src/graph/desk.ts` — replay the configured desk with structured handoffs, bounded debate, deterministic risk checks and journal; keep submission disabled in replay/shadow mode.
+- Checkpointer: persist run state and the supervised human approval checkpoint before enabling testnet submissions from the desk.
+- Comparison report: freeze prompts, model IDs, data availability and evaluation rules; compare after-cost return, drawdown, missed opportunities, vetoes, latency and model cost over the same windows. Use a separate unseen evaluation window or prospective shadow data for model/prompt selection versus final scoring. Historical replay alone cannot rule out a model's prior knowledge of outcomes.
 - `src/memory/` — episodic memory schema, diary, reflection (propose only, never silent change)
 **Tests:**
 - Every agent output validates against its Zod schema; missing field = rejected handoff
 - Debate converges in ≤2 rounds or records "no consensus"
 - Gate rejects a deliberately over-limit proposal even when all LLMs approve it (adversarial test)
 - Trader returns HOLD / NO TRADE when there is no edge (test with flat market data)
-- Human-in-the-loop interrupt pauses the graph and resumes correctly after approval
-**Exit gate:** Full desk runs end-to-end on historical data (replay mode) with no gate bypass, no missing-field handoff, and a complete journal. Adversarial gate test passes.
+- Human approval pauses and resumes correctly; duplicate, expired or changed tickets cannot submit.
+**Exit gate:** Replay is reproducible from saved inputs and outputs; gate, approval and journal tests pass. Document whether the team meets the predeclared improvement criteria over the simpler alternatives. If evidence is inconclusive, keep the LLM variants in shadow and use the deterministic baseline for supervised paper, subject to the Phase 2 gate.
 **Do not proceed if:** Any agent can place an order, change a limit, or bypass the gate — even in a test.
 
 ### Phase 4 — Paper trading, testnet, 4–12 weeks (Weeks 12–23)
@@ -1019,28 +1042,29 @@ n8n can run the outer layers, not the whole desk.
 **Deliverables:**
 - Paper trading loop running on testnet, same rules, same sizing scaled, supervised approval
 - Weekly fill-vs-assumption reports (slippage, funding, latency)
+- `PRE-LIVE-CHECKLIST.md` with evidence fields and the distinct gates from Section 14
 - Daily Post-Trade Reviews, weekly Journal scores
 - Dashboard + Telegram alerts running
 **Tests:**
 - Weekly comparison: actual fills vs backtest assumptions. Materially worse = stop and re-model, do not adjust the backtest to match
 - Reconciliation diff is zero after every cycle
 - Kill switch tested again in paper mode
-**Exit gate:** 4–12 weeks complete, weekly reports filed, no gate bypass, no incident unreviewed, `PRE-LIVE-CHECKLIST.md` sections A–F ticked with evidence.
+**Exit gate:** 4–12 weeks complete, weekly reports filed, no gate bypass, no incident unreviewed, paper-stage checks ticked with evidence.
 **Do not proceed if:** Paper fills are materially worse than backtest assumptions and the cause is not understood, or the journal is incomplete.
 
 ### Phase 5 — Pre-live gate + limited live (Week 24+, only with Vadim approval)
 **Goal:** Go live only if every box is ticked and Vadim approves per symbol and size cap.
 **Deliverables:**
-- `PRE-LIVE-CHECKLIST.md` fully ticked, with evidence links for every box
+- `PRE-LIVE-CHECKLIST.md` first-live checks ticked, with evidence links
 - Incident plan: who stops the bot, how positions are closed manually, how Vadim is contacted if the bot halts
 - Live config: fractional size, first 100 executions as a review checkpoint, live capital cap hard-coded
 - Live approval in writing from Vadim, per strategy, per symbol, per size cap, per leverage cap
 **Tests:**
-- Kill switch tested on mainnet with a $1 order (or smallest allowed) before any real size
+- After written live approval, verify the kill switch on mainnet at the smallest valid approved order size before increasing size.
 - Reconciliation on mainnet after restart
-- Approval flow: Vadim approves a trade via Telegram/dashboard, the exact `TradeProposal` is referenced
-**Exit gate:** All checklist boxes ticked, incident plan written, Vadim approval recorded, first 100 live executions reviewed.
-**Do not proceed if:** Any checklist box is unticked, or Vadim has not approved in writing.
+- Approval flow: Vadim approves the exact validated ticket via Telegram/dashboard.
+**Exit gate:** First-live checks passed, incident plan written, Vadim approval recorded, first 100 live executions reviewed.
+**Do not proceed if:** Any applicable first-live check is unticked, or Vadim has not approved in writing.
 
 ### Phase 6 — Scale, auto-research, expansion (ongoing, only after Phase 5)
 **Goal:** Scale cautiously, or stop. Add markets and auto-research only with evidence.
@@ -1061,7 +1085,7 @@ n8n can run the outer layers, not the whole desk.
 
 - **Unit:** indicators, sizing, rounding, funding, gate, Zod schemas. Run on every commit.
 - **Integration:** testnet paper order, fill, stop, cancel, reconcile, kill switch. Run before every phase gate.
-- **Backtest:** forward-mask, look-ahead, intrabar, random-entry, beta-strip. Run before any strategy is proposed for paper.
+- **Backtest:** future-change and truncated replay, fill timing, intrabar, random-entry and synthetic no-edge checks, market exposure and cost stress. Run before any strategy is proposed for paper.
 - **Adversarial:** deliberately over-limit proposal, unanimous LLM approval, stale data, unexpected position, journal write failure — gate must reject / fail closed in every case.
 - **CI:** `tsc --noEmit`, `eslint`, `vitest`, grep for keys/secrets (fail if found), grep for LLM imports in `src/risk/`, `src/execution/`, `src/backtest/` (fail if found).
 - **Coverage target:** 90%+ on `src/risk/`, `src/execution/`, `src/indicators/`. No coverage target excuses a missing gate test.
@@ -1108,7 +1132,9 @@ n8n can run the outer layers, not the whole desk.
 
 ```markdown
 # Strategy spec: [name] v1.0
+Hypothesis: [why this could work, who is on the other side, and what would falsify it]
 Universe: [BTC]
+Data: [exact venue/instrument, inputs, sources, availability, coverage and warm-up]
 Timeframes: [4h trend, 1h setup, 15m entry]
 Entry: [if X at close of bar t, then Y at open of bar t+1 — exact rule]
 Confirmation: [exact rule]
@@ -1116,18 +1142,21 @@ Exit: [exact rule]
 Stop: [1.5x ATR(14) on setup timeframe, exact]
 Target: [exact, e.g. 2R, or trailing on closed bars]
 Sizing: [1% risk/trade, ATR-based, capped by max notional/leverage]
+Costs: [fee tier, funding source, spread/slippage/latency assumptions and 2× cost case]
 Max hold: [e.g. 5 days]
 Filters: [liquidity >$10M/day, funding <25% of edge, no blackout, regime match]
 Invalidation: [exact price / condition]
 Parameters: [list, max 4 optimisable, with ranges]
 Backtest period: [start–end, hold-out 20–30% untouched]
 Baselines: [no-trade, EMA crossover, random-entry, buy-and-hold]
+Rejection criteria: [after-cost performance vs benchmark, drawdown, minimum sample and robustness thresholds]
 ```
 
 **Filled example — BTC swing v1 (starting hypothesis, not a proven strategy):**
 - Universe: BTC only. Timeframes: 4h trend, 1h setup, 15m entry.
-- Entry: if 4h EMA 20 > EMA 50, 1h RSI 14 crosses above 50, price closes above Donchian 20 upper, volume confirms, funding percentile <80th, then long at open of next 1h bar.
-- Confirmation: 15m close holds above entry, no news blackout.
+- Hypothesis: a breakout in the direction of the higher-timeframe trend may persist long enough to cover trading and funding costs.
+- Setup: at the 1h close, require 4h EMA 20 > EMA 50 on the most recent available closed 4h bar, 1h RSI 14 crossing above 50, and 1h close above the maximum high of the previous 20 completed 1h bars (exclude the signal bar). Draft filters: volume confirmation and funding percentile below 80th.
+- Entry: after the first subsequent 15m close confirms the breakout level, enter no earlier than the next 15m bar open. The approved spec must define confirmation, expiry and which filters are used before the strategy is coded.
 - Exit: target 2R, or 4h EMA 20 crosses below EMA 50, or invalidation hit.
 - Stop: 1.5× ATR(14) on 1h, locked at entry.
 - Target: 2R, partial at 1R (optional, record it).
@@ -1135,7 +1164,7 @@ Baselines: [no-trade, EMA crossover, random-entry, buy-and-hold]
 - Max hold: 5 days.
 - Filters: BTC daily volume >$10M, funding cost for 5 days <25% of 2R, regime = trending, no FOMC/CPI blackout.
 - Invalidation: price closes below 1h EMA 50, or stop hit.
-- Parameters: EMA fast/slow (20/50), RSI threshold (50), ATR multiple (1.5), Donchian period (20) — 4 parameters, test ±20% stability.
+- Parameters: hold EMA fast/slow (20/50) fixed for this draft; predefine any tuning ranges for the RSI threshold, ATR multiple and Donchian period before running trials.
 - **This is a hypothesis to test, not a strategy to trade. Run Section 13.4 before believing it.**
 
 ### Appendix B — Config example (TypeScript)
@@ -1167,13 +1196,17 @@ export const config = {
     fundManager: "reasoning",
     monthlyBudgetUsd: 100,
   },
-  data: { candleSource: "hyperliquid", fundingSource: "hyperliquid" },
+  data: {
+    candleSource: "hyperliquid",          // current market reads
+    backtestCandleSource: "0xarchive",   // pinned historical snapshot
+    fundingSource: "hyperliquid",       // settled hourly history
+  },
 } as const;
 ```
 
 ### Appendix C — Agent prompt skeletons
 
-Each agent gets a system prompt with: identity, goal, tools allowed/forbidden, input schema, output schema (Zod, exact field names), constraints, and "what to do on failure". Example skeleton (Technical Analyst):
+Each active role gets a system prompt with identity, goal, allowed tools, input/output contracts, and what to do on failure. Use the playbook's prompt pattern: context (question, mandate, snapshot), task, format and constraints. Cite inputs by source and UTC time; distinguish observed facts, deterministic calculations and estimates. For independent review, give the Skeptic the artifacts to audit in a fresh context, with read-only access and a constrained way to rerun the backtest. Example skeleton (Technical Analyst):
 
 ```
 You are the Technical Analyst for a Hyperliquid perps trading desk.
@@ -1186,15 +1219,17 @@ Rules:
 - Require confluence: trend + momentum + volume.
 - A setup without an invalidation price is not a setup.
 - State confidence 0-100 and what would change your mind.
+- Cite snapshot evidence with its source and timestamp; label estimates and missing data.
 - If any required field is missing, return an incomplete report — do not guess.
 - You cannot size, approve, or place a trade.
 ```
 
-Write one skeleton per role in `src/agents/prompts/`, with the exact schema for that role. Do not write free-form prompts without a schema.
+Write one skeleton per active role in `src/agents/prompts/`, with the exact schema for that role. Prompts describe the job; the application enforces permissions and validates handoffs.
 
 ### Appendix D — Sources
 
 - quants.md — directory, Safe Start, Idea to Honest Backtest, US paper-trading desk
+- *The Claude Quant Playbook*, Edition 1 (November 2026), chapters 4–7, 9, 11 and 14–15; local bundle audit in [RESEARCH.md](RESEARCH.md#18-local-quantsmd-playbook-bundle-audit)
 - TradingAgents — Xiao et al., arXiv:2412.20138, analysts → bull/bear debate → trader → risk team → fund manager
 - AgenticAITA — Letteri, arXiv:2605.12532, Adaptive Z-Score Trigger, typed JSON + deterministic hard gate
 - AlphaCrafter — Yuan et al., arXiv:2605.05580, harness-driven Miner/Screener/Trader, CSI 300 + S&P 500
@@ -1205,14 +1240,14 @@ Write one skeleton per role in `src/agents/prompts/`, with the exact schema for 
 - ai-hedge-fund — personas interpretive, educational only, not for BTC
 - Hyperliquid docs — https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api
 - Hyperdash — https://data.hyperdash.com/mcp, from $20/month, read-only
-- 0xArchive — L2 from 15 Apr 2023, L4 from 11 Mar 2026, Build $49/month
+- 0xArchive — [candle REST](https://docs.0xarchive.io/rest-api/candles), [venue coverage](https://docs.0xarchive.io/venue-coverage), [pricing](https://0xarchive.io/pricing)
 - Bitquery Hyperliquid MCP — 29 tools, read-only
 - kitsune-de/hyperliquid-mcp — read-only, no keys
 - Keel — Hyperliquid perps Aug 2024–Nov 2026, MACD −7.9% vs mean reversion −43.1%
 - Honest Backtests, Aether, Pruviq, Raysize, nyasekai — beta-strip / random-entry evidence, see RESEARCH.md
 
-Full source notes, verdict tables, and what was not verified: `RESEARCH.md` in this folder.
-Related files: `README.md`, `HYPERLIQUID-REFERENCE.md`, `HONEST-BACKTEST.md`, `PRE-LIVE-CHECKLIST.md`, `TOOLS.md`, `BLUEPRINT-OUTLINE.md`, and the custom skills in `~/workspace/custom-skills/hyperliquid_*/`.
+Full source notes, verdict tables, and what was not verified: [RESEARCH.md](RESEARCH.md).
+Related references: [HYPERLIQUID-REFERENCE.md](HYPERLIQUID-REFERENCE.md) and [TOOLS.md](TOOLS.md). The repository layout in Section 4 lists planned project files.
 
 ---
 

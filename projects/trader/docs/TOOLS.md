@@ -1,30 +1,42 @@
 # Tools and data sources — Hyperliquid perps multi-agent LLM system
 
-Validated 2026-12-09 against provider docs and independent comparisons. Nothing here was installed. Install commands below are documentation only — review them before running, and do not put a key in a config file without an audit.
+Reviewed 2026-12-09 against provider docs and the local quants.md playbook bundle. The [implementation plan](IMPLEMENTATION-PLAN.md) defines the TypeScript stack and phase gates.
 
 ## Minimal viable stack (start here)
 
-1. **Official Hyperliquid Python SDK** — `hyperliquid-python-sdk`, Info class read-only, Exchange class signed via API wallet. Testnet and mainnet. No key needed for public data.
-2. **pandas + numpy + TA-Lib / pandas-ta** — indicators are precomputed in code, never by the LLM. TA-Lib install is painful on some Macs; pandas-ta is a pure-Python fallback.
-3. **LangGraph** — structured multi-agent graph, as used by TradingAgents. Or adapt TradingAgents itself by swapping its data sources for Hyperliquid.
-4. **Hyperdash free tier / public endpoints** — richer history, funding, OI, liquidations. Paid only if the free tier is insufficient.
-5. **Paper trading simulator + hard-coded risk limits** — deterministic code, not prompts.
-6. **Structured JSON between agents + full decision logging (JSONL).**
+1. **TypeScript + Hyperliquid public Info** — BTC candles, settled funding and current market data. No credentials for public reads.
+2. **0xArchive REST + local Parquet** — paid backfill if the native window is too short for the frozen study. Pin input snapshots and keep a data manifest.
+3. **Deterministic indicator, risk, and replay code** — verify against known fixtures and independent reference vectors. Exercise dry run and approved testnet smoke orders separately from formal paper trading.
+4. **LangGraph.js + structured reports and an append-only journal** — add in the desk phase, starting with a single analyst and a small expert-team comparison.
+
+## quants.md bundle: what we use
+
+| Local resource | How it fits this project |
+|---|---|
+| `research-analyst` | Adapt for sourced, timestamped evidence from read-only inputs. Separate facts, estimates and interpretation. Start with technical and funding research for BTC. |
+| `backtest-reviewer` + `agents/reviewer.md` | Adapt as the independent Backtest Skeptic. Provide a frozen spec, data manifest, trial ledger and rerun command. Ask for evidence and a verdict before fixes. |
+| `risk-officer` | Adapt the per-limit evidence table and stress scenarios. Use this project's configured limits and deterministic calculations. The role reviews and can recommend a veto; it cannot authorize an order. |
+| `prompts.txt` | Use the spec interview, data quality check, future-change check, cost stress, paper/backtest comparison and incident-review prompts as templates. Translate daily equity and broker-specific assumptions to BTC perp inputs and UTC. |
+| `trade-journal.xlsx` | Use the trade rationale, adherence and lessons fields for a human review view. Calculate net P&L, fees, funding and R from journaled events. |
+| `claude-quant-starter/` and `CLAUDE.md` | Read as examples of code, fixtures and paper-first workflow. The daily close-to-close simulator, fixed stock costs, Alpaca rebalancer, default limits and chat approval rules are specific to the sample. |
+
+The [local audit](RESEARCH.md#18-local-quantsmd-playbook-bundle-audit) records the source files and what required adaptation. The site's [Idea to honest backtest collection](https://quants.md/collections/#research-to-backtest) is a companion reference. Use its commands as templates; the Python look-ahead hook does not test the TypeScript engine's point-in-time behavior.
 
 ## Core exchange access
 
 | Tool | Verdict | Notes |
 |---|---|---|
-| Official SDK `hyperliquid-python-sdk` | **Use** | Info / Exchange / WebsocketManager, synchronous. |
+| `@nktkas/hyperliquid` | **Planned TypeScript SDK** | Pin and audit it before enabling signed exchange actions. |
+| Official SDK `hyperliquid-python-sdk` | **Reference** | Official examples for comparison. |
 | Public API `POST /info`, WebSocket `wss://api.hyperliquid.xyz/ws` | **Use** | Rate limit 1,200 weight/min per IP. Weight 2: l2Book, allMids, clearinghouseState, orderStatus, spotClearinghouseState, exchangeStatus. Weight 20: most other info requests. Weight 60: userRole. WebSocket: max 10 connections, 30 new/min, 1,000 subscriptions, 10 unique users, 2,000 messages/min. Leave 200 weight/min headroom. |
-| Official S3 archive `hyperliquid-archive` | **Use for cheap history** | L2 snapshots, daily asset contexts (funding, OI, prices), from 2023. Free data, requester-pays egress ~$0.09/GB. No book history via the live API — S3 or a third party is the only route. |
+| [Official S3 archive](https://hyperliquid.gitbook.io/hyperliquid-docs/historical-data) | **Raw-data alternative** | Requester-pays L2 snapshots and asset contexts; separate node-data buckets for trades/fills. Updates and coverage can have gaps. No ready-made candle files. |
 
 ## Enhanced data providers
 
 | Provider | Verdict | Notes |
 |---|---|---|
-| Hyperdash Data API / MCP | **Use, read-only** | Funding, OI, liquidations with wallets, L2/L4 books, candles, wallet PnL/positions, liquidation levels. Hosted MCP at https://data.hyperdash.com/mcp, read-only, one tool per API endpoint. Plans start at $20/month, L4 book on Growth plan and up. Covers HIP-3 stock perps too. Set a credit budget per day/month in the console. |
-| 0xArchive | **Use for deep backtests, with a caveat** | L2 and trades from 15 Apr 2023, funding/OI from 20 May 2023, candles from 22 Mar 2025, liquidations from 22 Dec 2025, L4 from 11 Mar 2026. Free tier covers latest 30 days, Build $49/month for full archive. Caveat: 5.4-second book cadence before June 2026 cannot model queue position or realistic fills; sub-second fastBook only covers the last ~3 months. |
+| Hyperdash Data API / MCP | **Alternative for research** | The $20 Hobby plan covers 90 days. BTC candles are documented from Mar 30, 2023, with full history on Enterprise or a custom backfill. The standard L4 endpoint is live-only. See [coverage](https://docs.hyperdash.com/data-api/coverage) and [pricing](https://hyperdash.com/pricing). |
+| 0xArchive | **Preferred BTC backfill** | [REST auth](https://docs.0xarchive.io/quickstart) uses a vendor key. [Free covers 30 days; Build is $49/month](https://0xarchive.io/pricing) and opens the retained archive. [Core perp candles](https://docs.0xarchive.io/rest-api/candles) start Mar 22, 2025; L2, L4, trades and funding have different coverage. Check symbol, span, cadence and gaps before choosing a fill model. |
 | Ironflow | **Use, read-only** | Hyperliquid liquidations, wallets, funding, SQL from its own nodes. No key to start. Hosted MCP, 46 tools, read-only. |
 | Bitquery Hyperliquid MCP | **Use, read-only** | 29 tools, hosted at https://mcp.bitquery.io, OAuth sign-in, reads data only, cannot place/change/cancel an order, never touches a key. |
 | kitsune-de/hyperliquid-mcp | **Use, read-only** | Tiny local server, `npx -y @kitsune-de/hyperliquid-mcp`, public Info API only, cannot trade ever, no keys. Good first MCP for research. |
@@ -33,7 +45,7 @@ Validated 2026-12-09 against provider docs and independent comparisons. Nothing 
 
 ## MCP servers — read-only vs trading
 
-- **Read-only, safe for research:** Hyperdash, Bitquery, Ironflow, kitsune-de. These cannot place orders.
+- **Optional research tools:** 0xArchive (grant market-read scope only), Hyperdash, Bitquery, Ironflow, kitsune-de. Review permissions and keep them out of the execution process. There is no MCP dependency in the BTC data path.
 - **Trading MCPs:** GigabrainGG hyperliquid-mcp (quants.md, can trade live), Dakkshin, erscoder, edkdev. These run locally and need a private key or API wallet key in a config file. Do not connect one without reading the code first, use an API wallet only (never a main key), testnet first, and hard limits outside the MCP.
 - **Hosted trading MCPs:** OpenFinance is a hosted MCP that can trade with OAuth/API key and per-order confirmation, with 2.5 bps fees on top of Hyperliquid fees and no trade limits enforced by them — set your own. Not adopted in v1; the SDK is the v1 execution path.
 
@@ -48,15 +60,15 @@ Prioritise for crypto perps: multi-timeframe EMAs / SuperTrend / ADX for trend, 
 
 ## Historical data and backtesting
 
-- **Sources:** Hyperliquid official candles (last 5,000 per market/interval, no book history), Hyperdash, 0xArchive, official S3/Parquet dumps, Hugging Face microstructure datasets.
-- **Frameworks:** backtesting.py or VectorBT for fast vectorised tests, plus a custom event-driven simulator that respects funding, fees, slippage and realistic fills. The event-driven simulator is the one that matters for live — vectorised tests are a first pass only.
-- **Storage:** Parquet files for v1, SQLite/Postgres for small scale, ClickHouse or QuestDB for high-volume time-series. Store cleaned OHLCV + funding + OI together, with timestamps in UTC.
-- **Rules:** walk-forward, out-of-sample, freeze predictions, random-entry baseline, beta-strip — see HONEST-BACKTEST.md.
+- **Native:** `candleSnapshot` is capped at the latest 5,000 bars per market/interval (~52 days at 15m). Use it to verify ingestion and compare against vendor candles. Use `fundingHistory` for settled hourly rates and verify coverage for the selected window.
+- **Backfill:** Pull BTC 1m candles via 0xArchive REST and write our own Parquet files. The vendor's [Data Catalog](https://docs.0xarchive.io/data-catalog) offers one-off trade and order-book exports, but [does not sell standalone candle files](https://docs.0xarchive.io/rest-api/candles#export-in-bulk). Candle OHLC can differ from native candles at liquidations; check the overlap, coverage and gaps.
+- **Replay:** Build the TypeScript event-driven simulator for bar timing, fees, funding, spread and partial/missed fills. [0xarchive-quant](https://quants.md/skills/0xarchive-quant/) is an optional independent offline comparison, particularly for book-based fills. Daily vectorised examples are useful for known-value checks.
+- **Validation and storage:** Keep immutable UTC Parquet snapshots with a manifest. See [Implementation Plan §13](IMPLEMENTATION-PLAN.md#13-backtesting--honest-or-not-at-all) for data checks, time-ordered evaluation, independent review and reporting.
 
 ## Multi-agent orchestration
 
-- **LangGraph:** best for structured graphs (analysts → debate → risk → trader), as used by TradingAgents.
-- **TradingAgents:** ready-made desk, adapt by swapping data sources for Hyperliquid. Educational/research, not a live system out of the box.
+- **LangGraph.js:** planned for the runtime desk, which receives versioned inputs and hands off typed reports.
+- **TradingAgents and [HyperGrok](https://quants.md/skills/hypergrok-trading-desk/):** reference designs for debate, evidence handoffs and exact-ticket approval. Use the TypeScript desk's own deterministic gate and approvals.
 - **Vibe-Trading, ai-hedge-fund:** research frameworks, see RESEARCH.md §14 for verdicts. Do not use their personas as signals for crypto perps.
 - **LLM providers:** Claude (strong reasoning + tool use), Grok, GPT, local via Ollama for cost/privacy on simpler tasks. Different models per role if desired, pinned per role in config.
 - **Memory / state:** simple JSON/diary systems or vector stores for past decisions and regimes — scored episodic memory only, never silent live-rule changes.
@@ -71,15 +83,15 @@ Prioritise for crypto perps: multi-timeframe EMAs / SuperTrend / ADX for trend, 
 
 - Custom code enforcing ATR-based stops, fixed fractional / volatility targeting, max leverage, daily loss limits, liquidation distance checks.
 - Paper trading layer: simulate fills against live books or delayed data, log every decision.
-- Guardrails (quants.md style): paper-only mode by default, max-order-size hooks, API-key leak prevention, full audit logs (JSONL of every order + rationale), always-on crypto rules.
+- Guardrails: dry run, paper-only defaults, order caps, secret handling and auditable decisions/orders/fills belong to the application. The site's Claude Code hooks are development aids; they do not enforce checks on this service's SDK calls.
 - Agent wallets: can trade but cannot withdraw — use these for any live experiments.
 - Monitoring: Streamlit/Gradio dashboards or logs for PnL, drawdown, funding payments.
 
 ## Supporting infrastructure
 
 - **Storage:** Parquet, SQLite/Postgres small scale, ClickHouse/QuestDB high volume.
-- **Scheduling:** Cron, APScheduler, or agent loops with sleep intervals. Docker for deployment.
-- **Development:** Claude Code / Cursor with MCP servers, Python 3.10+, Git for versioning strategies and prompts.
+- **Scheduling:** A TypeScript watcher; optional external scheduling for reports and alerts. Docker for deployment.
+- **Development:** Git for versioning strategies, prompts and review evidence. The playbook's editor setup and Python dependencies are for its own starter.
 - **Cost control:** Local models for routine work, frontier models only for synthesis/debate. Watcher-gated LLM calls, not every tick.
 
 ## Language choice — Python vs TypeScript
@@ -115,45 +127,27 @@ Build in **TypeScript** with LangGraph.js + `@nktkas/hyperliquid` (audited, pinn
 
 ## n8n — can it run this system?
 
-Short answer: **n8n can run the outer layers, not the whole desk as designed. Use it for watcher, alerts, research and approval; keep the deterministic risk engine, backtester and execution in custom Python code.**
+Use n8n as optional wiring for polling, alerts, reports and the approval UI. The TypeScript app owns the approval record and all risk, replay and execution decisions.
 
 What n8n can do:
 - Schedule trigger + HTTP Request to Hyperliquid `POST /info` (no key) for mids, books, candles, funding, OI.
-- Community node `n8n-nodes-hyperliquid` (market/limit/TP/SL/cancel, positions, leverage, balance, prices, order book) and a HIP-3 variant for xyz: perps. Install via Settings > Community Nodes. It needs a private key in n8n credentials — API wallet only, never a main key. The node is unaudited community code; read it before connecting any wallet.
 - MCP Client Tool node to call read-only MCPs (Hyperdash, Bitquery, kitsune-de) from an AI Agent node.
 - AI Agent node with Claude/OpenAI, structured output parser, Code node (JavaScript only), Postgres/Redis for memory, Telegram for approval alerts.
 
 What n8n cannot do well:
 - LangGraph-style cyclic debate: n8n is a DAG, sequential chaining or workflows calling workflows. No built-in bull/bear negotiation, dynamic re-routing, or looping back on state mid-run.
 - Durable state: a run either finishes or it does not. No checkpoint after each step to resume from after a crash, and no long human-approval wait without holding a thread open.
-- Backtesting: no TA-Lib, backtesting.py or VectorBT. Indicators must be reimplemented in JavaScript in a Code node, or computed by a Python service n8n calls.
+- Backtesting and indicators stay in the TypeScript service so workflows use the same calculations as replay and paper trading.
 - Real-time WebSocket: n8n is poll-based (Schedule trigger, e.g. every 1–5 minutes). No persistent Hyperliquid WebSocket subscription in a workflow.
 - AI Agent limits: Max Iterations defaults to 10, and hitting the cap returns through the success output, not the error output — a truncated run can look complete downstream. Memory across runs is manual (Redis/Postgres/vector store).
 
 Recommended hybrid:
-- **n8n:** Stage 0/1 — watcher polling, funding/OI alerts, research summaries, journal logging to Postgres, Telegram approval checkpoint.
-- **Python service (LangGraph + official SDK + deterministic risk engine):** debate, Trader, Risk gate, execution, reconciliation, kill switch, backtester. n8n calls it via webhook/HTTP, or the Python service calls n8n for alerts/approval.
-- Do not let n8n place live orders directly from an LLM output. The order must pass through the Python risk gate first.
+- **n8n:** Optional watcher polling, funding/OI alerts, journal summaries and Telegram approval relay.
+- **TypeScript service:** debate, Trader, deterministic risk, execution, reconciliation, kill switch and backtester. n8n can relay an approval event, but the service verifies the approver and exact ticket before any submission.
 
 ## Expansion path
 
-1. Add a read-only MCP early (kitsune-de for free, Hyperdash when history matters) so agents can query in natural language.
-2. Layer in 0xArchive for deep historical backtests, with the cadence caveat above.
-3. Integrate sentiment/news once the pure TA + funding core is solid.
-4. Only enable limited live execution after extensive paper results and risk audits, per PRE-LIVE-CHECKLIST.md.
-
-## Install commands (documentation only)
-
-```bash
-pip install hyperliquid-python-sdk pandas numpy
-pip install langgraph
-pip install backtesting vectorbt
-pip install oxarchive
-# TA-Lib: pip install TA-Lib (needs C library first; on Mac: brew install ta-lib)
-# Read-only MCP for research:
-claude mcp add hyperliquid -- npx -y @kitsune-de/hyperliquid-mcp
-# Bitquery hosted MCP (read-only, OAuth):
-claude mcp add --transport http bitquery https://mcp.bitquery.io
-```
-
-Do not run these on a machine with a live key in the environment, and do not install a trading MCP without reading its code first.
+1. Establish the BTC read path and historical replay before adopting extra research tools.
+2. Add read-only MCPs for specific research questions when direct data or pinned replay inputs do not answer them.
+3. Add sentiment/news or other roles only after measuring the value of the smaller technical + funding desk.
+4. Follow the paper and pre-live evidence gates in [Implementation Plan §14](IMPLEMENTATION-PLAN.md#14-paper-trading-and-staged-rollout).

@@ -12,9 +12,11 @@
 - **Info:** `POST /info` with JSON `{"type": "..."}`. No key, no signature. Use for: `meta`, `metaAndAssetCtxs`, `allMids`, `l2Book`, `candleSnapshot`, `fundingHistory`, `clearinghouseState` (positions for any address), `userFills`, `openOrders`.
 - **Exchange:** `POST /exchange` with signed action. Use for: orders, cancels, leverage, margin transfers, TWAP.
 - **Weights:** Info calls have rate-limit weights. Cache `meta`, batch `allMids`, do not hammer `candleSnapshot`. Limit 1,200 weight/min per IP: weight 2 for l2Book/allMids/clearinghouseState/orderStatus/spotClearinghouseState/exchangeStatus, weight 20 for most other info requests, weight 60 for userRole. WebSocket: max 10 connections, 30 new/min, 1,000 subscriptions, 10 unique users, 2,000 messages/min. Leave 200 weight/min headroom.
-- **Data providers:** Hyperdash (funding/OI/liquidations/L2/L4, from $20/month, read-only MCP), 0xArchive (L2/trades from 15 Apr 2023, L4 from 11 Mar 2026, free 30 days, Build $49/month, 5.4s book cadence before June 2026), Ironflow/Bitquery/kitsune-de MCPs read-only. See TOOLS.md.
+- **History:** `candleSnapshot` serves the most recent 5,000 bars per market/interval. The [official requester-pays archive](https://hyperliquid.gitbook.io/hyperliquid-docs/historical-data) contains raw L2 snapshots and asset contexts; separate node-data buckets contain fills. For a long 1m BTC candle backfill, see [the provider comparison in TOOLS.md](TOOLS.md#historical-data-and-backtesting).
 
-## Official Python SDK
+## Official Python SDK (reference)
+
+The project uses TypeScript. The Python SDK is a reference for exchange behavior; see [Implementation Plan §5](IMPLEMENTATION-PLAN.md#5-tech-stack--pinned) for the runtime choice.
 
 ```bash
 pip install hyperliquid-python-sdk
@@ -70,10 +72,12 @@ exchange = Exchange(wallet, constants.MAINNET_API_URL)
 
 - Candles: 15m, 1h, 4h, 1d (BTC); 15m, 1h, 1d + cash-session VWAP (stock perps)
 - `allMids` + `l2Book` (top 5 levels) for spread/slippage check
-- `fundingHistory` (last 24h + 7d percentile)
+- `fundingHistory` (last 24h + 7d percentile). For replay, retain hourly settlement timestamps and distinguish settled rates from intrahour predictions or vendor snapshots. Keep the settlement oracle price separate from the candle close.
 - Open interest from `metaAndAssetCtxs` (`openInterest`)
 - `clearinghouseState` for own positions, `userFills` for fills/fees
 - For stock perps: cash-session flag (is NYSE open?), time to next open, earnings date
+
+For a data snapshot, record when each input was available, not just its event time. A replay may use only data available by its simulated decision timestamp. Use closed higher-timeframe bars and never fill a gap in the trade history with fabricated volume.
 
 ## Common mistakes (from SDK / API guides)
 
