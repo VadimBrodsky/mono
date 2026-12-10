@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: linkding-auth-ingress
+  namespace: traefik
+spec:
+  type: ClusterIP
+  # Reserve an address in the dev Service CIDR's static band for Linkding's host alias.
+  clusterIP: 10.96.0.11
+  selector:
+    app.kubernetes.io/name: traefik
+  ports:
+    - name: websecure
+      port: 443
+      targetPort: websecure

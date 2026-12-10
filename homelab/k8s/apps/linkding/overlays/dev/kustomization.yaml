@@ -3,7 +3,24 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - authelia-ingress-service.yaml
   - oidc-external-secret.yaml
+
+replacements:
+  - source:
+      kind: Service
+      name: linkding-auth-ingress
+      namespace: traefik
+      fieldPath: spec.clusterIP
+    targets:
+      - select:
+          kind: Deployment
+          name: linkding
+          namespace: linkding
+        fieldPaths:
+          - spec.template.spec.hostAliases.0.ip
+        options:
+          create: true
 
 patches:
   - target:
@@ -41,8 +58,8 @@ patches:
         template:
           spec:
             hostAliases:
-              - ip: 100.112.137.110
-                hostnames:
+              # Use dev Traefik locally while preserving Authelia's HTTPS hostname.
+              - hostnames:
                   - auth.dev.brodsky.club
             containers:
               - name: linkding
