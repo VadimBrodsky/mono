@@ -15,7 +15,6 @@ resources:
   - stash.yaml
   - kitchenspeaker.yaml
   - syncthing.yaml
-  - npm.yaml
   - postgres.yaml
   - linkding.yaml
   - miniflux.yaml

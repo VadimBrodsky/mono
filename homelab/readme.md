@@ -369,7 +369,6 @@ Service.
 | Sync (Syncthing GUI) | Dev and prod | GUI backend TLS verified. |
 | PBS (Proxmox Backup Server) | Dev and prod | Web backend TLS verified; native backup and restore are still untested. |
 | KitchenSpeaker | Dev and prod | Route unverified. |
-| NPM (Nginx Proxy Manager) | Dev only | Admin UI is published at `192.168.4.187:8181`; the local Flux entry points to a dev overlay that is missing from the working tree. |
 | Stremio | Neither | Manifests are staged; the backend refused connections at the last check. |
 
 None of the entries in the table were deployed through live prod Flux at the
