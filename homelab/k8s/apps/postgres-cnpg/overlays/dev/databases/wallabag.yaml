@@ -1,0 +1,50 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: apps-db-wallabag
+  namespace: postgres-cnpg
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: onepassword-homelab-dev
+    kind: ClusterSecretStore
+  target:
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/basic-auth
+      mergePolicy: Merge
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+  data:
+    - secretKey: username
+      remoteRef:
+        key: postgres-cnpg-dev-wallabag/username
+    - secretKey: password
+      remoteRef:
+        key: postgres-cnpg-dev-wallabag/credential
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: apps-db-wallabag
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: wallabag
+  login: true
+  password:
+    mode: secret
+    secret: apps-db-wallabag
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: apps-db-wallabag
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: wallabag
+  owner: wallabag

@@ -13,4 +13,9 @@ spec:
   timeout: 30m
   dependsOn:
     - name: traefik
-    - name: dev-postgres
+    - name: dev-postgres-cnpg-databases
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: miniflux
+      namespace: miniflux

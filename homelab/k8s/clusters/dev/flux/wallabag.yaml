@@ -14,4 +14,9 @@ spec:
   dependsOn:
     - name: local-path
     - name: traefik
-    - name: dev-postgres
+    - name: dev-postgres-cnpg-databases
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: wallabag
+      namespace: wallabag

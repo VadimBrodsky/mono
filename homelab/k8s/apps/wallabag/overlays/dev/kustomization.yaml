@@ -1,10 +1,33 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+namespace: wallabag
+
 resources:
   - ../../base
+  - cnpg-external-secret.yaml
+
+configMapGenerator:
+  - name: wallabag-db-config
+    literals:
+      - SYMFONY__ENV__DATABASE_DRIVER=pdo_pgsql
+      - SYMFONY__ENV__DATABASE_HOST=apps-db-rw.postgres-cnpg.svc.cluster.local
+      - SYMFONY__ENV__DATABASE_PORT=5432
+      - SYMFONY__ENV__DATABASE_NAME=wallabag
+      - PGSSLMODE=require
+      - POPULATE_DATABASE=False
+  - name: wallabag-db-bootstrap
+    files:
+      - bootstrap-db.sh
 
 patches:
+  - patch: |-
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: wallabag-credentials
+        namespace: wallabag
+      $patch: delete
   - target:
       kind: PersistentVolumeClaim
       name: wallabag-(data|images)
@@ -44,10 +67,78 @@ patches:
         name: wallabag
         namespace: wallabag
       spec:
+        strategy:
+          # Keep the one-time schema bootstrap single-writer.
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
         template:
           spec:
+            volumes:
+              - name: db-bootstrap
+                configMap:
+                  name: wallabag-db-bootstrap
+            initContainers:
+              - name: bootstrap-db
+                image: wallabag/wallabag:2.6.17
+                command: ["/bin/sh", "/bootstrap/bootstrap-db.sh"]
+                securityContext:
+                  allowPrivilegeEscalation: false
+                volumeMounts:
+                  - name: db-bootstrap
+                    mountPath: /bootstrap
+                    readOnly: true
+                envFrom:
+                  - configMapRef:
+                      name: wallabag-db-config
+                env:
+                  - name: SYMFONY__ENV__DATABASE_USER
+                    valueFrom:
+                      secretKeyRef:
+                        name: wallabag-cnpg
+                        key: username
+                  - name: SYMFONY__ENV__DATABASE_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: wallabag-cnpg
+                        key: symfony-password
+                  - name: PGPASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: wallabag-cnpg
+                        key: password
             containers:
               - name: wallabag
+                command: ["/bin/sh", "-ec"]
+                args:
+                  - |
+                    # The pinned image's PHP-FPM pool clears its environment.
+                    printf '\nenv[PGSSLMODE] = require\n' >> /etc/php82/php-fpm.conf
+                    exec /entrypoint.sh wallabag
+                envFrom:
+                  - configMapRef:
+                      name: wallabag-db-config
                 env:
+                  - name: SYMFONY__ENV__DATABASE_DRIVER
+                    $patch: delete
+                  - name: SYMFONY__ENV__DATABASE_HOST
+                    $patch: delete
+                  - name: SYMFONY__ENV__DATABASE_PORT
+                    $patch: delete
+                  - name: SYMFONY__ENV__DATABASE_NAME
+                    $patch: delete
+                  - name: POPULATE_DATABASE
+                    $patch: delete
+                  - name: SYMFONY__ENV__DATABASE_USER
+                    value: null
+                    valueFrom:
+                      secretKeyRef:
+                        name: wallabag-cnpg
+                        key: username
+                  - name: SYMFONY__ENV__DATABASE_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: wallabag-cnpg
+                        key: symfony-password
                   - name: SYMFONY__ENV__DOMAIN_NAME
                     value: https://wallabag.dev.brodsky.club

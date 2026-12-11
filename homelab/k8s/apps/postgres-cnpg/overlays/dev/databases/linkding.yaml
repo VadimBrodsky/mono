@@ -1,0 +1,50 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: apps-db-linkding
+  namespace: postgres-cnpg
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: onepassword-homelab-dev
+    kind: ClusterSecretStore
+  target:
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/basic-auth
+      mergePolicy: Merge
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+  data:
+    - secretKey: username
+      remoteRef:
+        key: postgres-cnpg-dev-linkding/username
+    - secretKey: password
+      remoteRef:
+        key: postgres-cnpg-dev-linkding/credential
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: apps-db-linkding
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: linkding
+  login: true
+  password:
+    mode: secret
+    secret: apps-db-linkding
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: apps-db-linkding
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: linkding
+  owner: linkding

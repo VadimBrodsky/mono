@@ -184,7 +184,7 @@ kubectl --context admin@homelab-dev-orbstack -n traefik port-forward deployment/
 #### CloudNativePG smoke database
 
 Dev Flux deploys a single-instance PostgreSQL 18.7 cluster, `apps-db`, with a
-1 GiB `local-path` PVC. Existing apps continue to use Compose PostgreSQL.
+1 GiB `local-path` PVC.
 Before the first Flux reconciliation, create `postgres-cnpg-dev-smoke` in the
 `homelab-dev` 1Password vault with `username` set to `smoke` and a random
 password in the concealed `credential` field. Flux waits for ESO to sync the
@@ -220,6 +220,38 @@ List the database pod with `kubectl -n postgres-cnpg get pods -l cnpg.io/cluster
 then delete only that pod. Wait for its replacement to become Ready, reconnect
 with the temporary client, and run `SELECT id FROM persistence_check;` to
 verify that the row survived. Do not delete the PVC for this test.
+
+#### Dev app databases on CloudNativePG
+
+Wallabag, Miniflux, and Linkding use fresh databases on `apps-db`. No data is
+copied from Compose PostgreSQL; its service remains available to other apps.
+Wallabag and Linkding keep their existing PVCs.
+
+Before reconciling, create these items in the `homelab-dev` 1Password vault.
+Give each item its own random password in the concealed `credential` field:
+
+| Item | `username` | Additional field |
+| --- | --- | --- |
+| `postgres-cnpg-dev-wallabag` | `wallabag` | |
+| `postgres-cnpg-dev-miniflux` | `miniflux` | `admin-password`, a separate password for the initial Miniflux user `vadim` |
+| `postgres-cnpg-dev-linkding` | `linkding` | |
+
+`dev-postgres-cnpg-databases` waits for the database roles, databases, and
+CNPG-side credentials before the app overlays reconcile. Each app overlay
+keeps its existing namespace and syncs its own credential there. Pods wait
+for their required Secrets before starting. The apps require TLS to
+`apps-db-rw.postgres-cnpg.svc.cluster.local:5432` without verifying the server
+certificate.
+
+Wallabag prepares an empty database during pod initialization using the
+2.6.17 image's Doctrine migrations and initial settings. It creates no app
+user. After the deployment is ready, create the first admin interactively;
+enter the username, email, and a distinct password at the prompts:
+
+```shell
+kubectl -n wallabag exec -it deployment/wallabag -c wallabag -- \
+  su -s /bin/sh -c 'php bin/console --env=prod fos:user:create --super-admin' nobody
+```
 
 ### Prod
 

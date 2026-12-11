@@ -13,5 +13,10 @@ spec:
   timeout: 30m
   dependsOn:
     - name: traefik
-    - name: dev-postgres
+    - name: dev-postgres-cnpg-databases
     - name: authelia
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: linkding
+      namespace: linkding

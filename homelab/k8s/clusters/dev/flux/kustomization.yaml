@@ -18,6 +18,7 @@ resources:
   - postgres.yaml
   - postgres-cnpg-credentials.yaml
   - postgres-cnpg.yaml
+  - postgres-cnpg-databases.yaml
   - linkding.yaml
   - miniflux.yaml
   - wallabag.yaml
