@@ -1,0 +1,28 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: prod-postgres-cnpg
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/apps/postgres-cnpg/overlays/prod
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  timeout: 10m
+  dependsOn:
+    - name: cloudnative-pg
+    - name: longhorn
+    - name: prod-postgres-cnpg-credentials
+  healthChecks:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      name: apps-db
+      namespace: postgres-cnpg
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      current: >-
+        has(status.conditions) &&
+        status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')

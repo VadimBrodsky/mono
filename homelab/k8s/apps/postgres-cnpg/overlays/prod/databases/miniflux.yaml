@@ -1,0 +1,24 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: apps-db-miniflux
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: miniflux
+  login: true
+  password:
+    mode: secret
+    secret: apps-db-miniflux
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: apps-db-miniflux
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: miniflux
+  owner: miniflux

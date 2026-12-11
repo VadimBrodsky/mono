@@ -1,0 +1,54 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - cnpg-external-secret.yaml
+
+patches:
+  - patch: |-
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: miniflux-credentials
+        namespace: miniflux
+      $patch: delete
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: miniflux
+        namespace: miniflux
+      spec:
+        replicas: 0
+        template:
+          spec:
+            containers:
+              - name: miniflux
+                env:
+                  - name: DATABASE_URL
+                    value: host=apps-db-rw.postgres-cnpg.svc.cluster.local port=5432 dbname=miniflux sslmode=require
+                  - name: MINIFLUX_DATABASE_PASSWORD
+                    $patch: delete
+                  - name: PGUSER
+                    valueFrom:
+                      secretKeyRef:
+                        name: miniflux-cnpg
+                        key: username
+                  - name: PGPASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: miniflux-cnpg
+                        key: password
+                  - name: RUN_MIGRATIONS
+                    value: "0"
+                  - name: CREATE_ADMIN
+                    value: "0"
+                  - name: CLEANUP_ARCHIVE_READ_DAYS
+                    value: "-1"
+                  - name: CLEANUP_ARCHIVE_UNREAD_DAYS
+                    value: "-1"
+                  - name: ADMIN_USERNAME
+                    $patch: delete
+                  - name: ADMIN_PASSWORD
+                    $patch: delete

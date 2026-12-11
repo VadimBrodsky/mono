@@ -17,4 +17,7 @@ resources:
   - kitchenspeaker.yaml
   - syncthing.yaml
   - postgres.yaml
+  - postgres-cnpg-credentials.yaml
+  - postgres-cnpg.yaml
+  - postgres-cnpg-databases.yaml
   - longhorn-ui.yaml

@@ -362,6 +362,113 @@ To open K9s on prod in read-only mode without changing your shell context,
 run `bazel run :k9s` from `homelab/k8s/clusters/prod/`, or
 `bazel run //homelab/k8s/clusters/prod:k9s` from the monorepo root.
 
+#### Production Miniflux migration (staged)
+
+The new `apps-db` cluster reuses dev's CloudNativePG 1.31.0 base and pinned
+PostgreSQL 18.7 image. It has one instance with a 10 GiB PVC on Longhorn.
+Confirm Longhorn can place all three storage replicas before reconciliation.
+
+Before reconciliation, create `postgres-cnpg-prod-miniflux` in the
+`homelab-prod` 1Password vault with username `miniflux` and a random concealed
+`credential` password. The existing PostgreSQL LXC Service and EndpointSlice
+remain untouched; no production Wallabag, Linkding, S3, or automated-backup
+resources are included.
+
+Wait for `prod-postgres-cnpg-databases` to be Ready. It confirms that ESO has
+synced the password and that CloudNativePG has reconciled the dedicated role
+and empty database. `prod-miniflux` is deliberately unselected in the prod
+root, so neither the Deployment nor its route is reconciled before import.
+
+From a Bash shell on the operator workstation, prepare the authoritative
+`/Users/vadim/Downloads/miniflux.sql` for import. The first restore keeps the
+original ownership in an isolated, disposable PostgreSQL container. Re-dump
+without owner or ACL statements so the second restore (including the trusted
+`hstore` extension) is owned by `miniflux`. Miniflux's migration drops that
+extension when it is no longer needed. Keep the original dump intact, with
+a recoverable copy off Biggie; neither dump belongs in Git.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  staged_dump="$(mktemp "${TMPDIR:-/tmp}/miniflux-cutover.XXXXXX")"
+  sandbox="$(docker run -d --rm --network none \
+    --tmpfs /var/lib/postgresql:rw,nosuid,size=1200m \
+    -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18.7)"
+  trap 'docker stop "$sandbox" >/dev/null; if [[ ! -s "$staged_dump" ]]; then rm -f "$staged_dump"; fi' EXIT
+  for attempt in {1..30}; do
+    if docker exec "$sandbox" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then
+      break
+    fi
+    sleep 1
+  done
+  docker exec "$sandbox" psql -X -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 \
+    -c 'CREATE ROLE miniflux LOGIN' \
+    -c 'CREATE DATABASE miniflux_raw' \
+    -c 'CREATE DATABASE miniflux OWNER miniflux'
+  docker exec -i "$sandbox" psql -X -h 127.0.0.1 -U postgres -d miniflux_raw \
+    -v ON_ERROR_STOP=1 --single-transaction --file=- \
+    < /Users/vadim/Downloads/miniflux.sql >/dev/null
+  docker exec "$sandbox" pg_dump -h 127.0.0.1 -U postgres --no-owner --no-acl miniflux_raw |
+    docker exec -i "$sandbox" psql -X -h 127.0.0.1 -U miniflux -d miniflux \
+      -v ON_ERROR_STOP=1 --single-transaction --file=- >/dev/null
+  docker run --rm --network "container:$sandbox" \
+    -e 'DATABASE_URL=host=127.0.0.1 port=5432 dbname=miniflux user=miniflux sslmode=disable' \
+    miniflux/miniflux:2.3.5 /usr/bin/miniflux -migrate
+  summary='SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM feeds),
+    (SELECT count(*) FROM entries), (SELECT count(*) FROM entry_tombstones),
+    (SELECT max(version) FROM schema_version);'
+  counts="$(docker exec "$sandbox" psql -X -h 127.0.0.1 -U miniflux -d miniflux -Atc "$summary")"
+  test "$counts" = '1|38|14|27708|135'
+  docker exec "$sandbox" pg_dump -h 127.0.0.1 -U miniflux -Fc miniflux > "$staged_dump"
+  printf 'Staged dump: %s\n' "$staged_dump"
+)
+```
+
+The expected counts are one user, 38 feeds, 14 active entries, 27,708 deletion
+markers, and schema version 135. Miniflux converts entries already marked
+`removed` to deletion markers. The rehearsal confirmed that active entry IDs,
+read state, and starred state were preserved.
+
+With the old Miniflux instance stopped, if it exists, and the application
+still unselected in Flux, restore the staged archive into the **empty** prod
+database. From the monorepo root, set `staged_dump` to the path printed above
+and run the following. The restore is atomic and creates application objects
+as `miniflux`.
+
+```bash
+(
+  set -eo pipefail
+  source homelab/k8s/clusters/prod/scripts/set-context.sh
+  test -s "${staged_dump:?Set staged_dump to the prepared archive path}"
+  primary="$(kubectl -n postgres-cnpg get cluster apps-db -o jsonpath='{.status.currentPrimary}')"
+  test -n "$primary"
+  kubectl -n postgres-cnpg exec -i "$primary" -c postgres -- \
+    pg_restore -U postgres -d miniflux --role=miniflux --no-owner --no-acl \
+    --single-transaction < "$staged_dump"
+  kubectl -n postgres-cnpg exec "$primary" -c postgres -- \
+    psql -X -U postgres -d miniflux -v ON_ERROR_STOP=1 -Atc \
+    'SET ROLE miniflux;
+     SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM feeds),
+       (SELECT count(*) FROM entries), (SELECT count(*) FROM entry_tombstones),
+       (SELECT max(version) FROM schema_version);'
+)
+```
+
+After verifying the same counts, add `- miniflux.yaml` to
+`k8s/clusters/prod/flux/kustomization.yaml` and change `replicas: 0` to `1` in
+the prod overlay. The overlay requires TLS and disables admin creation,
+runtime migrations, and automatic archiving of read and unread entries.
+Run future schema migrations explicitly before upgrading the app image.
+
+Verify `rss.brodsky.club` against `192.168.4.5` before changing LAN DNS: sign
+in with the existing account, refresh a feed, and check that a read-state
+change survives a pod restart. Keep the old service stopped and its data
+available. If the new instance has accepted writes, reconcile those changes
+before reverting traffic. Keep the original snapshot off-host while
+automated backups are pending; remove the temporary staged archive once it
+is no longer needed.
+
 #### Traefik smoke test
 
 Before merging the ingress manifests for the first time, confirm from the LAN

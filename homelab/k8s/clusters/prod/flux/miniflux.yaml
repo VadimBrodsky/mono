@@ -1,0 +1,31 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: prod-miniflux
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/apps/miniflux/overlays/prod
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  timeout: 30m
+  dependsOn:
+    - name: traefik
+    - name: prod-postgres-cnpg-databases
+  healthChecks:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: miniflux-cnpg
+      namespace: miniflux
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: miniflux
+      namespace: miniflux
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: >-
+        has(status.conditions) &&
+        status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')

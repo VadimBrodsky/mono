@@ -1,0 +1,31 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: prod-postgres-cnpg-databases
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/apps/postgres-cnpg/overlays/prod/databases
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  timeout: 10m
+  dependsOn:
+    - name: prod-postgres-cnpg
+  wait: true
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: DatabaseRole
+      current: >-
+        has(status.applied) && status.applied &&
+        has(status.observedGeneration) && status.observedGeneration == metadata.generation &&
+        has(status.secretResourceVersion) &&
+        has(status.conditions) &&
+        status.conditions.exists(c, c.type == 'PasswordSecretChange' &&
+          c.status == 'True' && c.message == status.secretResourceVersion)
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      current: >-
+        has(status.applied) && status.applied &&
+        has(status.observedGeneration) && status.observedGeneration == metadata.generation
