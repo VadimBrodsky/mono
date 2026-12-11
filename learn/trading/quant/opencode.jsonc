@@ -15,6 +15,17 @@
         "type": "local",
         "command": ["uvx", "--from", "edgartools[ai]", "edgartools-mcp"]
       },
+      "fred": {
+        "type": "local",
+        "command": [
+          "op", "run", "--", "npx", "-y", "--package=fred-mcp-server",
+          "--", "sh", "-c", "exec node \"$(realpath \"$(command -v fred-mcp-server)\")\""
+        ],
+        "protocol": "legacy",
+        "environment": {
+          "FRED_API_KEY": "op://Private/FRED/API KEY"
+        }
+      },
       "alpaca": {
         "type": "local",
         "command": ["op", "run", "--", "uvx", "alpaca-mcp-server"],
