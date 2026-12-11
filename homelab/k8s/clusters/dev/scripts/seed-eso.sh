@@ -6,5 +6,5 @@ clusters="$workspace/homelab/k8s/clusters"
 
 [[ $# -le 1 ]] || { echo "usage: dev:seed-eso [field-name]" >&2; exit 2; }
 
-exec bash "$clusters/lib/seed-eso.sh" "$clusters/dev/.state/talos-kubeconfig" \
-  "${HOMELAB_DEV_CONTEXT:-}" Selfhosted homelab-dev-service-account "${1:-credential}"
+exec bash "$clusters/lib/seed-eso.sh" "$clusters/dev/.state/orbstack/kubeconfig" \
+  admin@homelab-dev-orbstack Selfhosted homelab-dev-service-account "${1:-credential}"

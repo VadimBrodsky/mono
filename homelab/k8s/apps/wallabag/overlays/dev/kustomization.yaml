@@ -6,6 +6,13 @@ resources:
 
 patches:
   - target:
+      kind: PersistentVolumeClaim
+      name: wallabag-(data|images)
+    patch: |-
+      - op: replace
+        path: /spec/storageClassName
+        value: local-path
+  - target:
       group: gateway.networking.k8s.io
       version: v1
       kind: HTTPRoute

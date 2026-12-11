@@ -12,5 +12,6 @@ spec:
     name: homelab
   timeout: 30m
   dependsOn:
+    - name: local-path
     - name: traefik
     - name: dev-postgres

@@ -7,3 +7,12 @@ resources:
   - external-secret.yaml
   - users-external-secret.yaml
   - httproute.yaml
+
+patches:
+  - target:
+      kind: PersistentVolumeClaim
+      name: authelia-data
+    patch: |-
+      - op: replace
+        path: /spec/storageClassName
+        value: local-path

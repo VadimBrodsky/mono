@@ -2,15 +2,27 @@
 set -euo pipefail
 umask 077
 
-cd "${BUILD_WORKSPACE_DIRECTORY:?Run this script using bazel run}/homelab/k8s/clusters/dev"
-source scripts/qemu-state.sh
+source "${BUILD_WORKSPACE_DIRECTORY:?Run this script using bazel run}/homelab/k8s/clusters/dev/scripts/orbstack-state.sh"
 
-for cluster_state in "$qemu_state" "$legacy_qemu_state"; do
-  if sudo test -d "$cluster_state/$cluster_name"; then
-    sudo -E talosctl cluster destroy \
-      --name "$cluster_name" \
-      --state "$cluster_state"
+if [[ -s "$cluster_state/state.yaml" ]]; then
+  KUBECONFIG="$kubeconfig" TALOSCONFIG="$talosconfig" \
+    talosctl cluster destroy --name "$cluster_name" --state "$state_dir"
+else
+  # The Docker provisioner writes state.yaml only after it has started the node.
+  if [[ -n "$node_id" ]]; then
+    docker --context orbstack stop --time 120 "$node_id" >/dev/null
+    docker --context orbstack rm --volumes "$node_id"
   fi
-done
+  network_id="$(docker --context orbstack network ls -q \
+    --filter "name=^${cluster_name}$" \
+    --filter "label=talos.owned=true" \
+    --filter "label=talos.cluster.name=$cluster_name")"
+  if [[ -n "$network_id" ]]; then
+    docker --context orbstack network rm "$network_id"
+  fi
+  if [[ -d "$cluster_state" ]]; then
+    rmdir "$cluster_state"
+  fi
+fi
 
-rm -f "$state_dir"/{talos-kubeconfig,talosconfig,controlplane.yaml,worker.yaml}
+rm -f "$kubeconfig" "$talosconfig"

@@ -4,7 +4,7 @@ metadata:
   name: traefik-tailscale
   namespace: traefik
   annotations:
-    tailscale.com/hostname: radar-dev
+    tailscale.com/hostname: homelab-dev-orbstack
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale

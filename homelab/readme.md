@@ -2,7 +2,7 @@
 
 Infrastructure and Kubernetes configuration for the **homelab**, managed alongside application code in this monorepo.
 
-The setup separates VM provisioning, cluster bootstrap, and Kubernetes workloads. Development is migrating from kind to a local Talos QEMU VM before configuration is promoted to the prod cluster through Git and Flux.
+The setup separates cluster provisioning, bootstrap, and Kubernetes workloads. Dev runs Talos in OrbStack Docker; prod runs Talos VMs. Flux reconciles each cluster from Git.
 
 ## Folder structure
 
@@ -20,8 +20,8 @@ homelab/
     ├── clusters/
     │   ├── dev/
     │   │   ├── scripts/        # Dev lifecycle and access scripts
-    │   │   ├── talos/          # Local Talos QEMU configuration
-    │   │   ├── kind.yaml       # Retained kind cluster configuration during migration
+    │   │   ├── talos/          # Talos dev machine configuration
+    │   │   ├── external/       # Dev PostgreSQL and Adminer
     │   │   └── flux/           # Dev Flux root and selected declarations
     │   ├── prod/
     │   │   ├── scripts/        # Prod lifecycle, Talos bootstrap, and access scripts
@@ -63,65 +63,47 @@ Describes the workloads and platform services that run inside each cluster.
 
 ### Development
 
-Runs locally on the MacBook using a Talos QEMU VM. The existing kind cluster is retained during migration and remains the Flux target until Talos validation is complete.
+Runs on the Mac using one schedulable Talos container in OrbStack Docker.
 
 - Talos configuration: `k8s/clusters/dev/talos/`
-- Legacy kind configuration: `k8s/clusters/dev/kind.yaml`
 - Flux entry point: `k8s/clusters/dev/flux/`
 - Platform selection: `k8s/platform/flux/overlays/dev/`, via the `dev-platform` Flux Kustomization
 - Application customizations: `k8s/apps/*/overlays/dev/`
 
-This environment is disposable and intended for testing manifests, images, and Kubernetes behaviour. Dev Flux bootstrap targets the Talos cluster through its local kubeconfig.
-
-The dev apps use a separate PostgreSQL 15.17 instance running in OrbStack
-Docker, not the production database. Start it before using database-backed dev
-apps:
-
-```shell
-docker compose -f homelab/k8s/clusters/dev/external/postgres/docker-compose.yaml up -d
-```
-
-The Compose service publishes port `15432` on the Mac; the dev Kubernetes
-Service forwards port `5432` to it. Its named Docker volume persists data across
-container restarts and `docker compose down`. Use `docker compose down -v` only
-when you intend to delete the dev database data. Dev-only credentials are in
-the Compose file and must not be reused in production.
-
-Create the Talos QEMU cluster and seed the 1Password token:
+Start OrbStack and sign in to `op`. From the monorepo root:
 
 ```shell
 bazel run //homelab/k8s/clusters/dev:up
 ```
 
-`up` provisions one schedulable Talos control-plane node or powers the existing
-VM back on. It waits for Kubernetes and seeds the out-of-band 1Password Service
-Account token. It needs QEMU, `talosctl`, `kubectl`, `curl`, `jq`, a signed-in `op`
-session, and sudo authorization. Talos/kubeconfig credentials are stored under
-the ignored `k8s/clusters/dev/.state/`; QEMU VM state is under
-`~/.talos/homelab-dev-qemu` to keep QEMU socket paths short enough for macOS.
-The cluster uses `10.200.0.0/24` to avoid overlapping with the connected Tailscale
-route at `10.5.0.0/24`.
+`up` starts PostgreSQL and Adminer, then creates or starts the Talos `v1.14.5`
+node and seeds the 1Password Service Account token. It uses OrbStack's Docker
+socket explicitly and needs Docker Compose, `talosctl`, `kubectl`, `jq`, and
+`op`. Talos credentials and kubeconfig are under the ignored
+`k8s/clusters/dev/.state/orbstack/`. The Docker network is `10.218.0.0/24`;
+Traefik's HTTP and HTTPS NodePorts are published on Mac loopback ports `80`
+and `443`. The Tailscale ingress still serves the standard dev hostnames
+once Flux reconciles.
 
-- `bazel run //homelab/k8s/clusters/dev:down` shuts down the VM and preserves
-  its disks and credentials. `up` can power it back on while the Talos QEMU
-  launcher is still running. After a Mac reboot or launcher exit, `up` reports
-  the missing launcher and preserves existing state.
-- `bazel run //homelab/k8s/clusters/dev:destroy` deletes the Talos VM, its disks,
-  and its local credentials. It leaves kind and the separate Docker PostgreSQL
-  untouched.
+- `bazel run //homelab/k8s/clusters/dev:down` stops the node; `up` starts it
+  again with its cluster state and PVC data.
+- `bazel run //homelab/k8s/clusters/dev:destroy` removes the dev node, its
+  local PVC data and credentials, and its Docker network. PostgreSQL,
+  Adminer, and the PostgreSQL volume have their own Compose lifecycle.
 
-Longhorn 1.13.0 is installed by Flux from the pinned upstream Kubernetes
-manifest under `k8s/platform/longhorn/`; the dev and prod overlays use the
-`longhorn` StorageClass as the cluster default. Dev uses one replica because it
-has one node. The Talos dev node includes the required iSCSI/util-linux
-extensions, privileged pod-security labels, and a directory-backed Talos user
-volume at `/var/mnt/longhorn`. The dev cluster is disposable, so Longhorn data on its
-current VM disk is not durable across cluster destruction.
+The `postgres.postgres.svc.cluster.local:5432` Service reaches PostgreSQL
+15.17 through OrbStack's host gateway and the Mac's published port `15432`.
+The Compose volume persists across restarts and `docker compose down`.
+Only use `docker compose down -v` to intentionally delete the database.
 
-Do not run the `flux` target until any old kind Flux reconciliation has been
-deliberately stopped and the cutover is ready; the target installs Flux on Talos
-using `.state/talos-kubeconfig`. The pinned Flux release requires
-Kubernetes 1.35.2 or newer; Talos dev uses Kubernetes 1.35.8.
+Flux installs Local Path Provisioner with `local-path` as the default dev
+StorageClass. Dev PVCs are stored under `/var/local-path-provisioner` in the
+Talos node's Docker volume. Prod uses Longhorn.
+
+Run `bazel run //homelab/k8s/clusters/dev:flux` once for a new cluster, after
+the OrbStack manifests are published to `main`. It uses the OrbStack dev
+kubeconfig. The pinned Flux release requires Kubernetes 1.35.2 or newer;
+dev uses 1.35.8.
 
 `up` bootstraps the 1Password Service Account token after starting Talos. Create a
 Service Account for the intended vault and store its token in a privileged
@@ -158,62 +140,53 @@ Accounts and token items for dev and prod.
 Inspect and reconcile Flux resources with the dev kubeconfig selected:
 
 ```shell
-export KUBECONFIG="$PWD/homelab/k8s/clusters/dev/.state/talos-kubeconfig"
+export KUBECONFIG="$PWD/homelab/k8s/clusters/dev/.state/orbstack/kubeconfig"
 flux get sources all
 flux get kustomizations -A
 flux reconcile kustomization <name> -n flux-system --with-source
 ```
 
-Select Talos for dev work, or the retained kind cluster for its existing
-Flux-managed resources during migration:
+Select OrbStack for dev work or explicitly select a retained dev context:
 
 ```shell
 source homelab/k8s/clusters/dev/scripts/set-context.sh
+source homelab/k8s/clusters/dev/scripts/set-context.sh qemu
 source homelab/k8s/clusters/dev/scripts/set-context.sh kind
 source homelab/k8s/clusters/prod/scripts/set-context.sh
 ```
 
-Dev reads the current context from its local Talos kubeconfig unless you pass
-`kind`. Prod defaults to `admin@homelab-prod-talos` in its generated Talos
+Dev defaults to `admin@homelab-dev-orbstack`. Prod defaults to
+`admin@homelab-prod-talos` in its generated Talos
 kubeconfig. `HOMELAB_PROD_CONTEXT` and `HOMELAB_PROD_KUBECONFIG` are optional
 overrides for the sourced prod helper. Source these helpers rather than
 running them through Bazel: a child process cannot set `KUBECONFIG` in the
 calling shell.
 
-To open K9s on dev Talos (not kind) in read-only mode without changing
+To open K9s on OrbStack dev in read-only mode without changing
 your shell context, run `bazel run :k9s` from `homelab/k8s/clusters/dev/`,
 or `bazel run //homelab/k8s/clusters/dev:k9s` from the monorepo root.
 
-#### Moving an existing dev cluster to `dev-platform`
+#### Cutting over from QEMU or kind
 
-If a dev cluster already reconciles `main`, protect the existing platform
-Kustomizations **before merging** the move. Otherwise the old Flux root may
-prune them and their workloads before the new owner takes over. No migration
-step is needed for a new cluster.
-
-On each active dev cluster, check the context first, then annotate the
-existing objects:
-
-```sh
-kubectl config current-context
-kubectl -n flux-system annotate kustomization \
-  longhorn gateway-api-crds external-secrets cert-manager onepassword-config \
-  tailscale certificates-staging certificates-production traefik radar \
-  observability authelia kustomize.toolkit.fluxcd.io/prune=disabled --overwrite
-```
-
-After the merge, wait for both `flux-system` and `dev-platform` to reconcile
-the new revision. Use `flux tree kustomization` to verify the moved objects
-are owned by `dev-platform` and are no longer in the `flux-system` inventory.
-Then remove the temporary protection by repeating the annotation command
-with `kustomize.toolkit.fluxcd.io/prune-` instead of `.../prune=disabled --overwrite`.
+Before publishing the OrbStack manifests to `main`, stop reconciliation on
+the old dev cluster. Otherwise its existing Longhorn resources can be pruned.
+Stop its workloads before enabling the new dev Flux root, so the clusters
+don't share active database clients or register the same Tailscale service.
+The OrbStack cluster starts with fresh PVCs; export any app data you want to
+restore. Keep the old disks and credentials until the new cluster passes
+database, PVC restart, and HTTPS/OIDC checks. Once the new Traefik Tailscale
+Service has an address, verify HTTPS against it and update the
+`*.dev.brodsky.club` DNS record from the old address to the new one.
+For rollback or future Longhorn tests, use the QEMU lifecycle scripts and dev
+manifests from the pre-migration revision `d3820c52a5404851b9e96d7a748d53aa07d2a854`.
+Pin the old dev Flux source to that revision before resuming reconciliation.
 
 #### Traefik
 
 Connect to admin panel
 
 ```shell
-kubectl --context kind-homelab-dev -n traefik port-forward deployment/traefik 9001:9001
+kubectl --context admin@homelab-dev-orbstack -n traefik port-forward deployment/traefik 9001:9001
 ```
 
 ### Prod

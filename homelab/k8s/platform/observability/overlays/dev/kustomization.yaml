@@ -19,3 +19,10 @@ configMapGenerator:
 
 patches:
   - path: grafana-cupdate.yaml
+  - target:
+      kind: StatefulSet
+      name: alertmanager|grafana|loki|prometheus|tempo
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: local-path

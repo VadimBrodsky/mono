@@ -12,7 +12,7 @@ spec:
     name: homelab
   timeout: 10m
   dependsOn:
-    - name: longhorn
+    - name: local-path
     - name: traefik
     - name: observability
   healthChecks:

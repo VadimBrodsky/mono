@@ -4,7 +4,7 @@ umask 077
 
 cd "${BUILD_WORKSPACE_DIRECTORY:?Run this script using bazel run}/homelab/k8s/clusters/dev"
 
-export KUBECONFIG="$PWD/.state/talos-kubeconfig"
+export KUBECONFIG="$PWD/.state/orbstack/kubeconfig"
 
 command -v kubectl >/dev/null || { echo "error: kubectl is required" >&2; exit 1; }
 
@@ -15,13 +15,19 @@ if [[ ! -s "$KUBECONFIG" ]]; then
 fi
 
 CONTEXT="$(kubectl config current-context)"
-if [[ "$CONTEXT" != "admin@homelab-dev-talos" ]]; then
-  echo "error: expected Talos dev context 'admin@homelab-dev-talos', got '$CONTEXT'" >&2
+if [[ "$CONTEXT" != "admin@homelab-dev-orbstack" ]]; then
+  echo "error: expected dev context 'admin@homelab-dev-orbstack', got '$CONTEXT'" >&2
   exit 1
 fi
 
 kubectl --context "$CONTEXT" wait \
   --for=condition=Ready nodes --all --timeout=120s
+
+if ! kubectl --context "$CONTEXT" -n external-secrets \
+  get secret onepassword-service-account-token -o name >/dev/null; then
+  echo "error: bootstrap the 1Password token with dev:up or dev:seed-eso first" >&2
+  exit 1
+fi
 
 kubectl --context "$CONTEXT" apply -k ../../platform/flux/install
 
@@ -37,9 +43,9 @@ kubectl --context "$CONTEXT" -n flux-system wait \
 kubectl --context "$CONTEXT" -n flux-system wait \
   --for=condition=Ready kustomization/flux-system --timeout=1800s
 
-for kustomization in dev-platform gateway-api-crds external-secrets cert-manager; do
+for kustomization in dev-platform local-path gateway-api-crds external-secrets cert-manager; do
   kubectl --context "$CONTEXT" -n flux-system wait \
     --for=condition=Ready "kustomization/${kustomization}" --timeout=1800s
 done
 
-echo "Flux, platform prerequisites, and dev apps are ready."
+echo "Flux and dev platform prerequisites are ready."
