@@ -369,10 +369,10 @@ PostgreSQL 18.7 image. It has one instance with a 10 GiB PVC on Longhorn.
 Confirm Longhorn can place all three storage replicas before reconciliation.
 
 Before reconciliation, create `postgres-cnpg-prod-miniflux` in the
-`homelab-prod` 1Password vault with username `miniflux` and a random concealed
-`credential` password. The existing PostgreSQL LXC Service and EndpointSlice
-remain untouched; no production Wallabag, Linkding, S3, or automated-backup
-resources are included.
+`homelab-prod` 1Password vault with `username` set to `miniflux` and a
+random password in the concealed `password` field. The existing PostgreSQL
+LXC Service and EndpointSlice remain untouched; no production Wallabag,
+Linkding, S3, or automated-backup resources are included.
 
 Wait for `prod-postgres-cnpg-databases` to be Ready. It confirms that ESO has
 synced the password and that CloudNativePG has reconciled the dedicated role
