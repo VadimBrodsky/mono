@@ -1,0 +1,36 @@
+load("@rules_python//python:py_library.bzl", "py_library")
+load("@rules_python//python:py_test.bzl", "py_test")
+
+py_library(
+    name = "cq",
+    srcs = glob(["cq/*.py"]),
+    imports = ["."],
+    deps = [
+        "@quant_pypi//alpaca_py",
+        "@quant_pypi//numpy",
+        "@quant_pypi//pandas",
+        "@quant_pypi//scikit_learn",
+        "@quant_pypi//statsmodels",
+        "@quant_pypi//yfinance",
+    ],
+)
+
+py_test(
+    name = "pytest",
+    srcs = glob(["tests/**/*.py"]),
+    args = [
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "learn/trading/quant/tests",
+    ],
+    legacy_create_init = 0,
+    main_module = "pytest",
+    python_version = "3.13",
+    deps = [
+        ":cq",
+        "@quant_pypi//numpy",
+        "@quant_pypi//pandas",
+        "@quant_pypi//pytest",
+    ],
+)
