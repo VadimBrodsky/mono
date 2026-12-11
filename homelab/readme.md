@@ -146,11 +146,10 @@ flux get kustomizations -A
 flux reconcile kustomization <name> -n flux-system --with-source
 ```
 
-Select OrbStack for dev work or explicitly select a retained dev context:
+Select OrbStack for dev work or explicitly select the retained kind context:
 
 ```shell
 source homelab/k8s/clusters/dev/scripts/set-context.sh
-source homelab/k8s/clusters/dev/scripts/set-context.sh qemu
 source homelab/k8s/clusters/dev/scripts/set-context.sh kind
 source homelab/k8s/clusters/prod/scripts/set-context.sh
 ```
@@ -166,20 +165,13 @@ To open K9s on OrbStack dev in read-only mode without changing
 your shell context, run `bazel run :k9s` from `homelab/k8s/clusters/dev/`,
 or `bazel run //homelab/k8s/clusters/dev:k9s` from the monorepo root.
 
-#### Cutting over from QEMU or kind
+#### Legacy QEMU dev cluster
 
-Before publishing the OrbStack manifests to `main`, stop reconciliation on
-the old dev cluster. Otherwise its existing Longhorn resources can be pruned.
-Stop its workloads before enabling the new dev Flux root, so the clusters
-don't share active database clients or register the same Tailscale service.
-The OrbStack cluster starts with fresh PVCs; export any app data you want to
-restore. Keep the old disks and credentials until the new cluster passes
-database, PVC restart, and HTTPS/OIDC checks. Once the new Traefik Tailscale
-Service has an address, verify HTTPS against it and update the
-`*.dev.brodsky.club` DNS record from the old address to the new one.
-For rollback or future Longhorn tests, use the QEMU lifecycle scripts and dev
-manifests from the pre-migration revision `d3820c52a5404851b9e96d7a748d53aa07d2a854`.
-Pin the old dev Flux source to that revision before resuming reconciliation.
+For recovery or future Longhorn tests, the QEMU lifecycle scripts and dev
+manifests are available at `d3820c52a5404851b9e96d7a748d53aa07d2a854`.
+Pin any restored QEMU dev cluster's Flux source to that revision before
+resuming reconciliation. Current dev manifests use OrbStack networking and
+local-path storage.
 
 #### Traefik
 
