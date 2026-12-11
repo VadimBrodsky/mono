@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+patches:
+  - patch: |-
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: apps-db
+        namespace: postgres-cnpg
+      spec:
+        bootstrap:
+          initdb:
+            database: smoke
+            owner: smoke
+            secret:
+              name: apps-db-smoke
+        storage:
+          storageClass: local-path

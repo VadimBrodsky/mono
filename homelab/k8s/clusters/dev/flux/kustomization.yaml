@@ -16,6 +16,8 @@ resources:
   - kitchenspeaker.yaml
   - syncthing.yaml
   - postgres.yaml
+  - postgres-cnpg-credentials.yaml
+  - postgres-cnpg.yaml
   - linkding.yaml
   - miniflux.yaml
   - wallabag.yaml

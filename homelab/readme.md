@@ -181,6 +181,46 @@ Connect to admin panel
 kubectl --context admin@homelab-dev-orbstack -n traefik port-forward deployment/traefik 9001:9001
 ```
 
+#### CloudNativePG smoke database
+
+Dev Flux deploys a single-instance PostgreSQL 18.7 cluster, `apps-db`, with a
+1 GiB `local-path` PVC. Existing apps continue to use Compose PostgreSQL.
+Before the first Flux reconciliation, create `postgres-cnpg-dev-smoke` in the
+`homelab-dev` 1Password vault with `username` set to `smoke` and a random
+password in the concealed `credential` field. Flux waits for ESO to sync the
+credential before creating the `smoke` database and its owner.
+
+From the monorepo root, select OrbStack dev and check the cluster, PVC, and
+read/write Service:
+
+```shell
+source homelab/k8s/clusters/dev/scripts/set-context.sh
+kubectl -n postgres-cnpg get cluster apps-db
+kubectl -n postgres-cnpg get pvc
+kubectl -n postgres-cnpg get endpointslice -l kubernetes.io/service-name=apps-db-rw
+```
+
+Once the cluster is healthy and its PVC is `Bound`, connect from a temporary
+in-cluster client and enter the 1Password credential at the prompt:
+
+```shell
+kubectl -n postgres-cnpg run cnpg-smoke-client --rm -it --restart=Never \
+  --image=postgres:18.7 --command -- \
+  psql -W 'postgresql://smoke@apps-db-rw.postgres-cnpg.svc.cluster.local:5432/smoke?sslmode=require'
+```
+
+Write a marker and exit `psql`:
+
+```sql
+CREATE TABLE IF NOT EXISTS persistence_check (id integer PRIMARY KEY);
+INSERT INTO persistence_check VALUES (1) ON CONFLICT DO NOTHING;
+```
+
+List the database pod with `kubectl -n postgres-cnpg get pods -l cnpg.io/cluster=apps-db`,
+then delete only that pod. Wait for its replacement to become Ready, reconnect
+with the temporary client, and run `SELECT id FROM persistence_check;` to
+verify that the row survived. Do not delete the PVC for this test.
+
 ### Prod
 
 OpenTofu manages three VMs on Biggie, each with 2 vCPUs, 4 GiB RAM, a 32 GiB
