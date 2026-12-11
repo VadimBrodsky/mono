@@ -15,6 +15,16 @@
         "type": "local",
         "command": ["uvx", "--from", "edgartools[ai]", "edgartools-mcp"]
       },
+      "alpaca": {
+        "type": "local",
+        "command": ["op", "run", "--", "uvx", "alpaca-mcp-server"],
+        "environment": {
+          "ALPACA_API_KEY": "op://Private/Alpaca/KEY",
+          "ALPACA_SECRET_KEY": "op://Private/Alpaca/SECRET",
+          "ALPACA_PAPER_TRADE": "true",
+          "ALPACA_TOOLSETS": "stock-data,crypto-data,options-data,assets,corporate-actions,news"
+        }
+      },
     }
   }
 }
