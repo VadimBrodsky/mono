@@ -1,0 +1,20 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "yahoo-finance": {
+        "type": "local",
+        "command": [
+          "uvx",
+          "--from",
+          "git+https://github.com/Alex2Yang97/yahoo-finance-mcp",
+          "yahoo-finance-mcp"
+        ]
+      },
+      "edgartools": {
+        "type": "local",
+        "command": ["uvx", "--from", "edgartools[ai]", "edgartools-mcp"]
+      },
+    }
+  }
+}
