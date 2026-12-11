@@ -6,7 +6,6 @@ source "${BUILD_WORKSPACE_DIRECTORY:?Run this script using bazel run}/homelab/k8
 command -v kubectl >/dev/null || { echo "error: kubectl is required" >&2; exit 1; }
 
 export KUBECONFIG="$kubeconfig" TALOSCONFIG="$talosconfig"
-docker --context orbstack compose -f external/postgres/docker-compose.yaml up -d --wait
 
 if [[ -n "$node_id" ]]; then
   if [[ ! -s "$cluster_state/state.yaml" || ! -s "$talosconfig" ]]; then

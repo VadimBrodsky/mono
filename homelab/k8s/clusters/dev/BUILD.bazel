@@ -1,7 +1,7 @@
 # homelab/k8s/clusters/dev/BUILD.bazel
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
-# Start PostgreSQL and the OrbStack Talos dev cluster, then seed its 1Password token.
+# Start the OrbStack Talos dev cluster, then seed its 1Password token.
 sh_binary(
     name = "up",
     srcs = ["scripts/up.sh"],

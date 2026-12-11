@@ -21,7 +21,6 @@ homelab/
     │   ├── dev/
     │   │   ├── scripts/        # Dev lifecycle and access scripts
     │   │   ├── talos/          # Talos dev machine configuration
-    │   │   ├── external/       # Dev PostgreSQL and Adminer
     │   │   └── flux/           # Dev Flux root and selected declarations
     │   ├── prod/
     │   │   ├── scripts/        # Prod lifecycle, Talos bootstrap, and access scripts
@@ -76,9 +75,9 @@ Start OrbStack and sign in to `op`. From the monorepo root:
 bazel run //homelab/k8s/clusters/dev:up
 ```
 
-`up` starts PostgreSQL and Adminer, then creates or starts the Talos `v1.14.5`
-node and seeds the 1Password Service Account token. It uses OrbStack's Docker
-socket explicitly and needs Docker Compose, `talosctl`, `kubectl`, `jq`, and
+`up` creates or starts the Talos `v1.14.5` node and seeds the 1Password
+Service Account token. It uses OrbStack's Docker socket explicitly and needs
+`talosctl`, `kubectl`, `jq`, and
 `op`. Talos credentials and kubeconfig are under the ignored
 `k8s/clusters/dev/.state/orbstack/`. The Docker network is `10.218.0.0/24`;
 Traefik's HTTP and HTTPS NodePorts are published on Mac loopback ports `80`
@@ -88,13 +87,7 @@ once Flux reconciles.
 - `bazel run //homelab/k8s/clusters/dev:down` stops the node; `up` starts it
   again with its cluster state and PVC data.
 - `bazel run //homelab/k8s/clusters/dev:destroy` removes the dev node, its
-  local PVC data and credentials, and its Docker network. PostgreSQL,
-  Adminer, and the PostgreSQL volume have their own Compose lifecycle.
-
-The `postgres.postgres.svc.cluster.local:5432` Service reaches PostgreSQL
-15.17 through OrbStack's host gateway and the Mac's published port `15432`.
-The Compose volume persists across restarts and `docker compose down`.
-Only use `docker compose down -v` to intentionally delete the database.
+  local PVC data (including CloudNativePG data) and credentials, and its Docker network.
 
 Flux installs Local Path Provisioner with `local-path` as the default dev
 StorageClass. Dev PVCs are stored under `/var/local-path-provisioner` in the
@@ -223,9 +216,10 @@ verify that the row survived. Do not delete the PVC for this test.
 
 #### Dev app databases on CloudNativePG
 
-Wallabag, Miniflux, and Linkding use fresh databases on `apps-db`. No data is
-copied from Compose PostgreSQL; its service remains available to other apps.
-Wallabag and Linkding keep their existing PVCs.
+Wallabag, Miniflux, and Linkding use `apps-db`. The existing OrbStack dev
+databases were migrated from the retired PostgreSQL Compose project. Its named
+Docker volume, `postgres_postgres-data`, was retained for recovery. Wallabag
+and Linkding keep their existing PVCs.
 
 Before reconciling, create these items in the `homelab-dev` 1Password vault.
 Give each item its own random password in the concealed `credential` field:
@@ -243,7 +237,7 @@ for their required Secrets before starting. The apps require TLS to
 `apps-db-rw.postgres-cnpg.svc.cluster.local:5432` without verifying the server
 certificate.
 
-Wallabag prepares an empty database during pod initialization using the
+On a fresh dev cluster, Wallabag prepares an empty database during pod initialization using the
 2.6.17 image's Doctrine migrations and initial settings. It creates no app
 user. After the deployment is ready, create the first admin interactively;
 enter the username, email, and a distinct password at the prompts:
