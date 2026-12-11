@@ -1,0 +1,32 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: longhorn-ui
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/platform/longhorn/overlays/prod/ui
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  timeout: 10m
+  dependsOn:
+    - name: longhorn
+    - name: onepassword-config
+    - name: traefik
+  healthChecks:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: longhorn-ui-auth
+      namespace: longhorn-system
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: longhorn-ui-auth-proxy
+      namespace: longhorn-system
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: >-
+        has(status.conditions) &&
+        status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
