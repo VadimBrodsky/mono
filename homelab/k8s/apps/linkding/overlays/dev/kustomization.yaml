@@ -93,7 +93,8 @@ patches:
                         name: linkding-cnpg
                         key: password
                   - name: LD_DB_OPTIONS
-                    value: '{"sslmode":"require"}'
+                    # The web worker runs as www-data with HOME=/root.
+                    value: '{"sslmode":"require","sslcertmode":"disable"}'
                   - name: LD_CSRF_TRUSTED_ORIGINS
                     value: https://linkding.dev.brodsky.club
                   - name: LD_ENABLE_OIDC
