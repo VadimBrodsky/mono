@@ -18,10 +18,10 @@ spec:
         name: cert-manager
         namespace: cert-manager
       patch: |-
-        # Use the pod's recursive resolver; direct public DNS queries from
-        # OrbStack pods do not reliably return the ACME TXT record.
+        # Use DNS-over-HTTPS for the public ACME view from OrbStack.
         - op: test
           path: /spec/template/spec/containers/0/args/5
           value: --dns01-recursive-nameservers=1.1.1.1:53,8.8.8.8:53
-        - op: remove
+        - op: replace
           path: /spec/template/spec/containers/0/args/5
+          value: --dns01-recursive-nameservers=https://1.1.1.1/dns-query,https://8.8.8.8/dns-query
