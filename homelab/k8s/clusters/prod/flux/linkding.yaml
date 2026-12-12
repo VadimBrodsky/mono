@@ -12,6 +12,7 @@ spec:
     name: homelab
   timeout: 30m
   dependsOn:
+    - name: traefik
     - name: prod-postgres-cnpg-databases
   healthChecks:
     - apiVersion: external-secrets.io/v1
