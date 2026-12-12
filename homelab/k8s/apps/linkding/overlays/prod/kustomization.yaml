@@ -1,0 +1,52 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - cnpg-external-secret.yaml
+
+patches:
+  - patch: |-
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: linkding-db
+        namespace: linkding
+      $patch: delete
+  - patch: |-
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: linkding
+        namespace: linkding
+      $patch: delete
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: linkding
+        namespace: linkding
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: linkding
+                env:
+                  - name: LD_DB_HOST
+                    value: apps-db-rw.postgres-cnpg.svc.cluster.local
+                  - name: LD_DB_USER
+                    value: null
+                    valueFrom:
+                      secretKeyRef:
+                        name: linkding-cnpg
+                        key: username
+                  - name: LD_DB_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: linkding-cnpg
+                        key: password
+                  - name: LD_DB_OPTIONS
+                    value: '{"sslmode":"require","sslcertmode":"disable"}'
+                  - name: LD_CSRF_TRUSTED_ORIGINS
+                    value: https://linkding.brodsky.club
