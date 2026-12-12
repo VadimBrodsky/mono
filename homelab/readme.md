@@ -376,8 +376,9 @@ Linkding, S3, or automated-backup resources are included.
 
 Wait for `prod-postgres-cnpg-databases` to be Ready. It confirms that ESO has
 synced the password and that CloudNativePG has reconciled the dedicated role
-and empty database. `prod-miniflux` is deliberately unselected in the prod
-root, so neither the Deployment nor its route is reconciled before import.
+and empty database. `prod-miniflux` remains unselected in the prod root until
+the restore is verified, so neither the Deployment nor its route is reconciled
+before import.
 
 From a Bash shell on the operator workstation, prepare the authoritative
 `/Users/vadim/Downloads/miniflux.sql` for import. The first restore keeps the
@@ -457,17 +458,17 @@ as `miniflux`.
 
 After verifying the same counts, add `- miniflux.yaml` to
 `k8s/clusters/prod/flux/kustomization.yaml` and change `replicas: 0` to `1` in
-the prod overlay. The overlay requires TLS and disables admin creation,
-runtime migrations, and automatic archiving of read and unread entries.
+the prod overlay. The prod overlay serves `miniflux.brodsky.club`, requires
+TLS, and disables admin creation, runtime migrations, and automatic archiving
+of read and unread entries. Confirm that `miniflux.brodsky.club` resolves to
+`192.168.4.5`; update LAN DNS only if needed. After Flux reconciles, sign in
+with the existing account, refresh a feed, and check that a read-state change
+survives a pod restart. Keep the old service stopped and its data available.
 Run future schema migrations explicitly before upgrading the app image.
-
-Verify `rss.brodsky.club` against `192.168.4.5` before changing LAN DNS: sign
-in with the existing account, refresh a feed, and check that a read-state
-change survives a pod restart. Keep the old service stopped and its data
-available. If the new instance has accepted writes, reconcile those changes
-before reverting traffic. Keep the original snapshot off-host while
-automated backups are pending; remove the temporary staged archive once it
-is no longer needed.
+If the new instance has accepted writes, reconcile those changes before
+reverting traffic. Keep the original snapshot off-host while automated
+backups are pending; remove the temporary staged archive once it is no longer
+needed.
 
 #### Traefik smoke test
 

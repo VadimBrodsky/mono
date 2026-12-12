@@ -20,7 +20,7 @@ patches:
         name: miniflux
         namespace: miniflux
       spec:
-        replicas: 0
+        replicas: 1
         template:
           spec:
             containers:
@@ -52,3 +52,13 @@ patches:
                     $patch: delete
                   - name: ADMIN_PASSWORD
                     $patch: delete
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: miniflux
+      namespace: miniflux
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: miniflux.brodsky.club

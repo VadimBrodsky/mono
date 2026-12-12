@@ -20,4 +20,5 @@ resources:
   - postgres-cnpg-credentials.yaml
   - postgres-cnpg.yaml
   - postgres-cnpg-databases.yaml
+  - miniflux.yaml
   - longhorn-ui.yaml
