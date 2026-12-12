@@ -16,5 +16,5 @@ spec:
   healthChecks:
     - apiVersion: cert-manager.io/v1
       kind: Certificate
-      name: dev-kind-production
+      name: dev-wildcard
       namespace: traefik

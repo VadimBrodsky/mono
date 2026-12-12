@@ -53,7 +53,7 @@ patches:
           tls:
             mode: Terminate
             certificateRefs:
-              - name: dev-kind-tls
+              - name: dev-wildcard-tls
           allowedRoutes:
             kinds:
               - kind: HTTPRoute

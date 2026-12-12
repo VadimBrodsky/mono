@@ -1,50 +1,22 @@
 # Observability
 
-This platform service currently deploys to dev only: Prometheus, Alertmanager,
-Loki, Tempo, Grafana, Grafana Alloy, node-exporter, and kube-state-metrics from
-pinned container images (no Helm). Grafana is private; the dev overlay creates an
-HTTPRoute at `grafana.dev.brodsky.club` through the existing private
-Traefik/Tailscale path. There is no prod deployment or route.
-Point its DNS A record to the same Tailscale IPv4 address as the Radar dev
-route; do not use a public address or Funnel.
+Dev-only observability stack composed from pinned container images (no Helm): Prometheus, Alertmanager, Loki, Tempo, Grafana, Grafana Alloy, node-exporter, and kube-state-metrics.
 
-Prometheus scrapes API server, kubelet/cAdvisor, node-exporter, kube-state-
-metrics, and pods only when the pod has
-`prometheus.io/scrape: "true"` (optionally `prometheus.io/path` and
-`prometheus.io/port`). Alloy tails container logs through the Kubernetes API
-in every namespace and sends them to Loki. Loki uses a single binary, TSDB
-schema v13, filesystem storage, and 7-day compactor retention. Prometheus also
-retains 7 days. The dev Prometheus and Loki PVC requests are 1536 Mi and 2 Gi,
-respectively; retention is time-based, so monitor actual disk use. This is a
-single-replica, non-HA stack; Longhorn provides storage and its environment
-defaults determine replica count.
+- **Grafana:** Exposed privately at `grafana.dev.brodsky.club` via the dev Traefik/Tailscale path (point DNS to the dev Tailscale IPv4; no public exposure or Funnel). Provisions Prometheus and Loki data sources plus the Cupdate dashboard (`overlays/dev/cupdate.json`).
+- **Metrics:** Prometheus scrapes the API server, kubelet/cAdvisor, node-exporter, kube-state-metrics, and pods annotated with `prometheus.io/scrape: "true"` (optional `prometheus.io/path`, `prometheus.io/port`). 7-day retention on a 1536 Mi `local-path` PVC.
+- **Logs:** Alloy tails container logs across all namespaces via the Kubernetes API and pushes to single-binary Loki (TSDB v13, filesystem storage, 7-day retention on a 2 Gi `local-path` PVC).
+- **Traces:** Tempo accepts OTLP/gRPC at `tempo.observability.svc.cluster.local:4317` (used by Cupdate) with 24-hour local retention on a 2 Gi `local-path` PVC. Tempo is not yet provisioned as a Grafana data source.
 
-Tempo accepts OTLP/gRPC on its in-cluster Service and stores traces on a 2 Gi
-Longhorn PVC with 24-hour retention. Grafana provisions Tempo and the Infinity
-data source for Cupdate, along with a Cupdate dashboard and Loki-to-Tempo trace
-links. The Cupdate pod opts in to Prometheus scraping and pushes traces to
-`tempo.observability.svc.cluster.local:4317`. These additions are dev-only;
-Tempo's local storage is not intended for prod.
+All five StatefulSets patch `storageClassName` to `local-path` in `overlays/dev/`. Retention is time-based, not disk-capped—monitor disk usage on the dev node.
 
-## 1Password secrets
+## 1Password Secrets (`homelab-dev`)
 
-The dev overlay uses External Secrets Operator and the existing
-`onepassword-homelab-dev` ClusterSecretStore. Add these items to the
-`homelab-dev` 1Password vault before Flux reconciles observability:
+Synced via `onepassword-homelab-dev` before Flux marks `observability` Ready:
 
-| 1Password item | Field label | Secret key produced |
+| 1Password item | Field | Target Secret / key |
 | --- | --- | --- |
 | `observability-grafana` | `credential` | `grafana-admin` / `password` |
 | `observability-pushover` | `user-key` | `alertmanager-pushover` / `user-key` |
 | `observability-pushover` | `app-token` | `alertmanager-pushover` / `app-token` |
 
-Flux waits for the dev 1Password configuration before reconciling observability,
-and checks that both ExternalSecrets become Ready. Grafana needs its generated
-Secret to start. Alertmanager can start without its optional Pushover Secret
-mount, but cannot send notifications until both Pushover fields have synced.
-No Kubernetes Secret values are committed to Git. Prod observability and its
-secret configuration are intentionally out of scope for now.
-
-Monitor storage consumption: filesystem-backed Loki does not self-limit to
-available disk; retention deletes data older than 7 days, not in response to
-disk pressure.
+Grafana requires `grafana-admin` to start; Alertmanager starts without Pushover credentials (optional mount) but cannot send alerts until they sync.

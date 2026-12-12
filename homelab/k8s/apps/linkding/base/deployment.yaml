@@ -45,4 +45,4 @@ spec:
             - name: LD_DB_PORT
               value: "5432"
             - name: LD_CSRF_TRUSTED_ORIGINS
-              value: https://link.kind.brodsky.club
+              value: https://linkding.brodsky.club

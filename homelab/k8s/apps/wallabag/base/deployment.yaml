@@ -53,7 +53,7 @@ spec:
             - name: SYMFONY__ENV__DATABASE_NAME
               value: wallabag
             - name: SYMFONY__ENV__DOMAIN_NAME
-              value: https://later.kind.brodsky.club
+              value: https://wallabag.brodsky.club
             - name: SYMFONY__ENV__MAILER_DSN
               value: smtp://192.168.4.220:8025
             - name: SYMFONY__ENV__FROM_EMAIL

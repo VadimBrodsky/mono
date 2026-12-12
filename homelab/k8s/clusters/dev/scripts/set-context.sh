@@ -5,26 +5,12 @@ if [[ -n "${ZSH_VERSION:-}" ]]; then
 elif [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
   _homelab_context_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 else
-  echo "Source this script: source $0 [dev|kind]" >&2
+  echo "Source this script: source $0" >&2
   exit 2
 fi
 
-case "${1:-dev}" in
-  dev)
-    source "$_homelab_context_dir/../../lib/set-context.sh" \
-      "$_homelab_context_dir/../.state/orbstack/kubeconfig" admin@homelab-dev-orbstack &&
-      { unset _homelab_context_dir; return 0; }
-    ;;
-  kind)
-    source "$_homelab_context_dir/../../lib/set-context.sh" \
-      "$_homelab_context_dir/../.state/kubeconfig" kind-homelab-dev &&
-      { unset _homelab_context_dir; return 0; }
-    ;;
-  *)
-    unset _homelab_context_dir
-    echo "Usage: source set-context.sh [dev|kind]" >&2
-    return 2
-    ;;
-esac
+source "$_homelab_context_dir/../../lib/set-context.sh" \
+  "$_homelab_context_dir/../.state/orbstack/kubeconfig" admin@homelab-dev-orbstack &&
+  { unset _homelab_context_dir; return 0; }
 unset _homelab_context_dir
 return 1

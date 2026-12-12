@@ -1,10 +1,10 @@
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
-  name: dev-kind-staging
+  name: dev-wildcard-staging
   namespace: traefik
 spec:
-  secretName: dev-kind-staging-tls
+  secretName: dev-wildcard-staging-tls
   issuerRef:
     name: letsencrypt-staging
     kind: ClusterIssuer
