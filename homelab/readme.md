@@ -80,12 +80,14 @@ Required items in `homelab-dev`:
 | `postgres-cnpg-dev-wallabag` | `username` (`wallabag`), `credential` | CNPG + Wallabag |
 | `postgres-cnpg-dev-miniflux` | `username` (`miniflux`), `credential`, `admin-password` | CNPG + Miniflux (initial user `vadim`) |
 | `postgres-cnpg-dev-linkding` | `username` (`linkding`), `credential` | CNPG + Linkding |
+| `postgres-cnpg-dev-bifrost` | `username` (`bifrost`), `credential` | CNPG + Bifrost |
+| `bifrost-dev` | `encryption-key`, `setup-token` | Bifrost provider key encryption and first-admin setup |
 | `authelia-dev` | `session-secret`, `storage-encryption-key`, `reset-password-jwt-secret`, `oidc-hmac-secret`, `oidc-issuer-private-key.pem` (top-level file attachment), `linkding-client-secret`, `linkding-client-secret-hash` | Authelia + Linkding OIDC |
 | `authelia-user-01` | `user`, `displayname`, `password-hash`, `email` | Authelia file user DB (`authelia-users` ExternalSecret) |
 
 ### Dev CloudNativePG & Wallabag
 
-Dev runs single-instance PostgreSQL 18.7 (`apps-db`, 1 Gi `local-path` PVC) serving Wallabag, Miniflux, and Linkding over TLS (`sslmode=require` to `apps-db-rw.postgres-cnpg.svc.cluster.local:5432`).
+Dev runs single-instance PostgreSQL 18.7 (`apps-db`, 1 Gi `local-path` PVC) serving Wallabag, Miniflux, Linkding, and Bifrost over TLS (`sslmode=require` to `apps-db-rw.postgres-cnpg.svc.cluster.local:5432`).
 
 On a fresh dev cluster, Wallabag's init container runs migrations without creating a user. Create the first admin interactively:
 
@@ -93,6 +95,31 @@ On a fresh dev cluster, Wallabag's init container runs migrations without creati
 kubectl -n wallabag exec -it deployment/wallabag -c wallabag -- \
   su -s /bin/sh -c 'php bin/console --env=prod fos:user:create --super-admin' nobody
 ```
+
+### Bifrost (dev only)
+
+Bifrost uses its own `bifrost` database on `apps-db` for configuration and
+request logs. The Bifrost pod has no PVC. Create the two Bifrost items in
+`homelab-dev` before Flux reconciles, using independent random values for the
+password, encryption key, and setup token. Keep the encryption key stable: it
+protects provider keys stored in PostgreSQL.
+
+After `dev-bifrost` is Ready, select the dev context and forward the Service:
+
+```shell
+kubectl -n bifrost port-forward service/bifrost 8080:8080
+```
+
+At `http://localhost:8080`, enable dashboard password protection using the
+setup token and confirm inference authentication is enabled. Add the OpenAI
+key under **Models → Model Providers**, then create an inference virtual key.
+Once admin authentication is verified, remove `suspend: true` from
+`k8s/clusters/dev/flux/bifrost-route.yaml` in Git to enable
+`https://bifrost.dev.brodsky.club`. Test that anonymous inference is rejected
+and that an authenticated streaming request succeeds. After replacing the
+Bifrost pod, confirm the provider settings and request history are still present.
+Before rebuilding dev with an empty database, restore `suspend: true` in Git
+so the new instance starts with the same port-forward-only setup.
 
 ### Authentication (Authelia, dev only)
 

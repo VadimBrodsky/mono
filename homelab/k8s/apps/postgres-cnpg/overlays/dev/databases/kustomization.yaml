@@ -5,3 +5,4 @@ resources:
   - wallabag.yaml
   - miniflux.yaml
   - linkding.yaml
+  - bifrost.yaml

@@ -18,6 +18,8 @@ resources:
   - postgres-cnpg-credentials.yaml
   - postgres-cnpg.yaml
   - postgres-cnpg-databases.yaml
+  - bifrost.yaml
+  - bifrost-route.yaml
   - linkding.yaml
   - miniflux.yaml
   - wallabag.yaml

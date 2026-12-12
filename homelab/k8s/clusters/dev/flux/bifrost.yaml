@@ -1,0 +1,34 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dev-bifrost
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/apps/bifrost/overlays/dev
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  timeout: 30m
+  dependsOn:
+    - name: dev-postgres-cnpg-databases
+  healthChecks:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: bifrost-db
+      namespace: bifrost
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: bifrost-auth
+      namespace: bifrost
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: bifrost
+      namespace: bifrost
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: >-
+        has(status.conditions) &&
+        status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
