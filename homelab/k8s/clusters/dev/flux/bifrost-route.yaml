@@ -4,8 +4,6 @@ metadata:
   name: dev-bifrost-route
   namespace: flux-system
 spec:
-  # Enable in Git after the first Bifrost admin has been configured.
-  suspend: true
   interval: 10m
   path: ./homelab/k8s/apps/bifrost/overlays/dev/route
   prune: true
