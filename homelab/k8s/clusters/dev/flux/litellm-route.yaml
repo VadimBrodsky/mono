@@ -13,5 +13,3 @@ spec:
   dependsOn:
     - name: dev-litellm
     - name: traefik
-  # Enable HTTPS after verifying admin auth over port-forward.
-  suspend: true
