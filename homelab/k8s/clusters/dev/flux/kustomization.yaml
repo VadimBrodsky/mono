@@ -20,6 +20,8 @@ resources:
   - postgres-cnpg-databases.yaml
   - bifrost.yaml
   - bifrost-route.yaml
+  - litellm.yaml
+  - litellm-route.yaml
   - linkding.yaml
   - miniflux.yaml
   - wallabag.yaml

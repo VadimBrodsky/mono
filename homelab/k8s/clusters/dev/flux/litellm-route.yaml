@@ -1,0 +1,17 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dev-litellm-route
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/apps/litellm/overlays/dev/route
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  dependsOn:
+    - name: dev-litellm
+    - name: traefik
+  # Enable HTTPS after verifying admin auth over port-forward.
+  suspend: true

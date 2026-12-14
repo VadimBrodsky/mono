@@ -1,0 +1,34 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dev-litellm
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/apps/litellm/overlays/dev
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  timeout: 30m
+  dependsOn:
+    - name: dev-postgres-cnpg-databases
+  healthChecks:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: litellm-db
+      namespace: litellm
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      name: litellm-auth
+      namespace: litellm
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: litellm
+      namespace: litellm
+  healthCheckExprs:
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      current: >-
+        has(status.conditions) &&
+        status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
