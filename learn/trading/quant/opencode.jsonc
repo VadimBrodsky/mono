@@ -4,38 +4,50 @@
     "servers": {
       "yahoo-finance": {
         "type": "local",
+        "disabled": true,
         "command": [
           "uvx",
           "--from",
           "git+https://github.com/Alex2Yang97/yahoo-finance-mcp",
-          "yahoo-finance-mcp"
-        ]
+          "yahoo-finance-mcp",
+        ],
       },
       "edgartools": {
         "type": "local",
-        "command": ["uvx", "--from", "edgartools[ai]", "edgartools-mcp"]
+        "disabled": true,
+        "command": ["uvx", "--from", "edgartools[ai]", "edgartools-mcp"],
       },
       "fred": {
         "type": "local",
+        "disabled": true,
         "command": [
-          "op", "run", "--", "npx", "-y", "--package=fred-mcp-server",
-          "--", "sh", "-c", "exec node \"$(realpath \"$(command -v fred-mcp-server)\")\""
+          "op",
+          "run",
+          "--",
+          "npx",
+          "-y",
+          "--package=fred-mcp-server",
+          "--",
+          "sh",
+          "-c",
+          "exec node \"$(realpath \"$(command -v fred-mcp-server)\")\"",
         ],
         "protocol": "legacy",
         "environment": {
-          "FRED_API_KEY": "op://Private/FRED/API KEY"
-        }
+          "FRED_API_KEY": "op://Private/FRED/API KEY",
+        },
       },
       "alpaca": {
         "type": "local",
+        "disabled": true,
         "command": ["op", "run", "--", "uvx", "alpaca-mcp-server"],
         "environment": {
           "ALPACA_API_KEY": "op://Private/Alpaca/KEY",
           "ALPACA_SECRET_KEY": "op://Private/Alpaca/SECRET",
           "ALPACA_PAPER_TRADE": "true",
-          "ALPACA_TOOLSETS": "stock-data,crypto-data,options-data,assets,corporate-actions,news"
-        }
+          "ALPACA_TOOLSETS": "stock-data,crypto-data,options-data,assets,corporate-actions,news",
+        },
       },
-    }
-  }
+    },
+  },
 }
