@@ -5,3 +5,18 @@ resources:
   - ../../base
   - auth-external-secret.yaml
   - db-external-secret.yaml
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: litellm
+      spec:
+        template:
+          spec:
+            containers:
+              - name: litellm
+                env:
+                  - name: PROXY_BASE_URL
+                    value: https://litellm.dev.brodsky.club
