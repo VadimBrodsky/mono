@@ -29,6 +29,26 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: prod-cert-manager-credentials
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/platform/cert-manager/overlays/prod/credentials
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  timeout: 10m
+  dependsOn:
+    - name: cert-manager
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: certificates-staging
   namespace: flux-system
 spec:
@@ -40,7 +60,7 @@ spec:
     name: homelab
   timeout: 15m
   dependsOn:
-    - name: onepassword-config
+    - name: prod-cert-manager-credentials
   healthChecks:
     - apiVersion: cert-manager.io/v1
       kind: Certificate
