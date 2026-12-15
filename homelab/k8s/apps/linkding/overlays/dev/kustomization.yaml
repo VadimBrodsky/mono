@@ -24,13 +24,6 @@ replacements:
           create: true
 
 patches:
-  - patch: |-
-      apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      metadata:
-        name: linkding-db
-        namespace: linkding
-      $patch: delete
   - target:
       kind: PersistentVolumeClaim
       name: linkding-data

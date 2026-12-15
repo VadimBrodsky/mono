@@ -4,16 +4,8 @@ kind: Kustomization
 resources:
   - ../../base
   - cnpg-secret.sops.yaml
-  - cnpg-external-secret.yaml
 
 patches:
-  - patch: |-
-      apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      metadata:
-        name: miniflux-credentials
-        namespace: miniflux
-      $patch: delete
   - patch: |-
       apiVersion: apps/v1
       kind: Deployment

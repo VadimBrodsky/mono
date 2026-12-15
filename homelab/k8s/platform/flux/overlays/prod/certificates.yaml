@@ -14,17 +14,6 @@ spec:
   dependsOn:
     - name: external-secrets
     - name: cert-manager
-  healthChecks:
-    - apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      name: cloudflare-api-token
-      namespace: cert-manager
-  healthCheckExprs:
-    - apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      current: >-
-        has(status.conditions) &&
-        status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

@@ -21,13 +21,6 @@ configMapGenerator:
       - bootstrap-db.sh
 
 patches:
-  - patch: |-
-      apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      metadata:
-        name: wallabag-credentials
-        namespace: wallabag
-      $patch: delete
   - target:
       kind: PersistentVolumeClaim
       name: wallabag-(data|images)

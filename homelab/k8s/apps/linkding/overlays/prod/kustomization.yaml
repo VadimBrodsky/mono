@@ -3,17 +3,9 @@ kind: Kustomization
 
 resources:
   - ../../base
-  - cnpg-external-secret.yaml
   - cnpg-secret.sops.yaml
 
 patches:
-  - patch: |-
-      apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      metadata:
-        name: linkding-db
-        namespace: linkding
-      $patch: delete
   - target:
       group: gateway.networking.k8s.io
       version: v1
