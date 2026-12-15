@@ -42,9 +42,23 @@ if [[ -z "$key_secret" ]]; then
     echo "error: op and age-keygen are required to restore the dev SOPS key" >&2
     exit 1
   }
+  if ! expected_recipient=$(awk '
+    NF == 4 && $1 == "age:" && $3 == "#" && $4 == "dev" {
+      count++
+      recipient = $2
+    }
+    END {
+      if (count != 1) {
+        exit 1
+      }
+      print recipient
+    }
+  ' ../../../.sops.yaml); then
+    echo "error: homelab/.sops.yaml must contain exactly one 'age: <recipient> # dev' line" >&2
+    exit 1
+  fi
   identity=$(op document get homelab-dev-sops-age --vault Selfhosted)
   recipient=$(printf '%s\n' "$identity" | age-keygen -y)
-  expected_recipient=$(awk '$1 == "age:" { print $2 }' ../../../.sops.yaml)
   if [[ "$recipient" != "$expected_recipient" ]]; then
     echo "error: the 1Password age key does not match homelab/.sops.yaml" >&2
     exit 1

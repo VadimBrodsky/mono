@@ -168,6 +168,12 @@ bazel run //homelab/k8s/clusters/prod:seed-eso  # reseed the ESO 1Password token
 - Use `prod:up -- --resume` if VMs exist and Talos bootstrap or ESO seeding needs retry; the script intentionally refuses a second `etcd` bootstrap once attempted.
 - Encrypted OpenTofu state (`proxmox.tfstate`) and generated configs live in ignored `k8s/clusters/prod/.state/`; back up `proxmox.tfstate` off-host.
 
+### Prod SOPS Key
+
+Prod has a separate age identity from dev. `.sops.yaml` selects the public recipient for `*.sops.yaml` files under prod app and platform overlays. `prod:flux` checks `flux-system/sops-age` before applying the prod GitOps root. If the Secret is absent, it restores the identity from the operator-only 1Password Document `Selfhosted/homelab-prod-sops-age`; if present, it validates the existing identity. A recipient mismatch stops bootstrap. Install `age-keygen` on the operator workstation and sign in to `op` when restoring the key.
+
+During the migration, prod workloads still use ESO and its separately seeded 1Password token.
+
 ### What Prod Reconciles
 
 - **Platform (`k8s/platform/flux/overlays/prod/`):** Gateway API CRDs, ESO + 1Password store, cert-manager (staging → production `*.brodsky.club` wildcard cert), Longhorn, CloudNativePG, kube-vip, Traefik, and Radar (`radar.brodsky.club`).
