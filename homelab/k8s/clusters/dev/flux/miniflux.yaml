@@ -18,6 +18,7 @@ spec:
   dependsOn:
     - name: traefik
     - name: dev-postgres-cnpg-databases
+    - name: authelia
   healthChecks:
     - apiVersion: apps/v1
       kind: Deployment

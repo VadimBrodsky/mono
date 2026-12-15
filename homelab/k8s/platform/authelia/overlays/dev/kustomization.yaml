@@ -17,6 +17,10 @@ patches:
         namespace: authelia
       spec:
         template:
+          metadata:
+            annotations:
+              # Bump when the configuration or projected user database changes.
+              homelab.brodsky.club/authelia-config-revision: "2"
           spec:
             volumes:
               - name: credentials
