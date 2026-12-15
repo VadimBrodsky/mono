@@ -17,6 +17,6 @@ patches:
             database: smoke
             owner: smoke
             secret:
-              name: apps-db-smoke
+              name: apps-db-smoke-sops
         storage:
           storageClass: local-path

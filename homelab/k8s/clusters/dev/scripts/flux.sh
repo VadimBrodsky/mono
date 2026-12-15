@@ -28,18 +28,31 @@ fi
 kubectl --context "$CONTEXT" wait \
   --for=condition=Ready nodes --all --timeout=120s
 
-if ! kubectl --context "$CONTEXT" -n external-secrets \
-  get secret onepassword-service-account-token -o name >/dev/null; then
-  echo "error: bootstrap the 1Password token with dev:up or dev:seed-eso first" >&2
-  exit 1
-fi
-
 kubectl --context "$CONTEXT" apply -k ../../platform/flux/install
 
 for deployment in source-controller kustomize-controller; do
   kubectl --context "$CONTEXT" -n flux-system \
     rollout status "deployment/${deployment}" --timeout=300s
 done
+
+key_secret=$(kubectl --context "$CONTEXT" -n flux-system \
+  get secret sops-age --ignore-not-found -o name)
+if [[ -z "$key_secret" ]]; then
+  command -v op >/dev/null && command -v age-keygen >/dev/null || {
+    echo "error: op and age-keygen are required to restore the dev SOPS key" >&2
+    exit 1
+  }
+  identity=$(op document get homelab-dev-sops-age --vault Selfhosted)
+  recipient=$(printf '%s\n' "$identity" | age-keygen -y)
+  expected_recipient=$(awk '$1 == "age:" { print $2 }' ../../../.sops.yaml)
+  if [[ "$recipient" != "$expected_recipient" ]]; then
+    echo "error: the 1Password age key does not match homelab/.sops.yaml" >&2
+    exit 1
+  fi
+  printf '%s\n' "$identity" | kubectl --context "$CONTEXT" -n flux-system \
+    create secret generic sops-age --from-file=age.agekey=/dev/stdin
+  unset identity
+fi
 
 kubectl --context "$CONTEXT" apply -k flux
 
@@ -49,7 +62,7 @@ kubectl --context "$CONTEXT" -n flux-system wait \
 kubectl --context "$CONTEXT" -n flux-system wait \
   --for=condition=Ready kustomization/flux-system --timeout=1800s
 
-for kustomization in dev-platform local-path gateway-api-crds external-secrets cert-manager; do
+for kustomization in dev-platform local-path gateway-api-crds cert-manager dev-cert-manager-credentials; do
   kubectl --context "$CONTEXT" -n flux-system wait \
     --for=condition=Ready "kustomization/${kustomization}" --timeout=1800s
 done

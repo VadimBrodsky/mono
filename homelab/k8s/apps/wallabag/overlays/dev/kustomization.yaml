@@ -5,7 +5,7 @@ namespace: wallabag
 
 resources:
   - ../../base
-  - cnpg-external-secret.yaml
+  - cnpg-secret.sops.yaml
 
 configMapGenerator:
   - name: wallabag-db-config
@@ -95,17 +95,17 @@ patches:
                   - name: SYMFONY__ENV__DATABASE_USER
                     valueFrom:
                       secretKeyRef:
-                        name: wallabag-cnpg
+                        name: wallabag-cnpg-sops
                         key: username
                   - name: SYMFONY__ENV__DATABASE_PASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: wallabag-cnpg
+                        name: wallabag-cnpg-sops
                         key: symfony-password
                   - name: PGPASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: wallabag-cnpg
+                        name: wallabag-cnpg-sops
                         key: password
             containers:
               - name: wallabag
@@ -133,12 +133,12 @@ patches:
                     value: null
                     valueFrom:
                       secretKeyRef:
-                        name: wallabag-cnpg
+                        name: wallabag-cnpg-sops
                         key: username
                   - name: SYMFONY__ENV__DATABASE_PASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: wallabag-cnpg
+                        name: wallabag-cnpg-sops
                         key: symfony-password
                   - name: SYMFONY__ENV__DOMAIN_NAME
                     value: https://wallabag.dev.brodsky.club

@@ -4,8 +4,8 @@ kind: Kustomization
 resources:
   - ../../base
   - authelia-ingress-service.yaml
-  - cnpg-external-secret.yaml
-  - oidc-external-secret.yaml
+  - cnpg-secret.sops.yaml
+  - oidc-secret.sops.yaml
 
 replacements:
   - source:
@@ -85,12 +85,12 @@ patches:
                     value: null
                     valueFrom:
                       secretKeyRef:
-                        name: linkding-cnpg
+                        name: linkding-cnpg-sops
                         key: username
                   - name: LD_DB_PASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: linkding-cnpg
+                        name: linkding-cnpg-sops
                         key: password
                   - name: LD_DB_OPTIONS
                     # The web worker runs as www-data with HOME=/root.
@@ -116,7 +116,7 @@ patches:
                   - name: OIDC_RP_CLIENT_SECRET
                     valueFrom:
                       secretKeyRef:
-                        name: linkding-oidc
+                        name: linkding-oidc-sops
                         key: client-secret
                   - name: OIDC_RP_SIGN_ALGO
                     value: RS256

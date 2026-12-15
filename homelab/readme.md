@@ -18,7 +18,7 @@ homelab/
         └── flux/overlays/      # Per-cluster platform Flux Kustomizations (dev/, prod/)
 ```
 
-Platform components live under `k8s/platform/`: `gateway-api`, `external-secrets` (plus `onepassword/{dev,prod}`), `cert-manager`, `traefik`, `cloudnative-pg`, `radar`, `local-path` (dev), `tailscale` (dev), `observability` (dev), `authelia` (dev), `longhorn` (prod), and `kube-vip` (prod).
+Platform components live under `k8s/platform/`: `gateway-api`, `external-secrets`, `cert-manager`, `traefik`, `cloudnative-pg`, `radar`, `local-path` (dev), `tailscale` (dev), `observability` (dev), `authelia` (dev), `longhorn` (prod), and `kube-vip` (prod).
 
 ## Shell Context & K9s
 
@@ -50,46 +50,28 @@ flux reconcile kustomization <name> -n flux-system --with-source
 
 Single schedulable Talos `v1.14.5` (Kubernetes `v1.35.8`) container in OrbStack Docker on `10.218.0.0/24`. Traefik NodePorts map to Mac loopback `80`/`443`; Tailscale exposes `*.dev.brodsky.club` privately over the tailnet (see `k8s/platform/tailscale/README.md`). Local state and kubeconfig live in the ignored `k8s/clusters/dev/.state/orbstack/`. Storage uses `local-path` (`/var/local-path-provisioner`).
 
-Prerequisites: OrbStack running, signed-in `op`, `talosctl`, `kubectl`, `jq`.
+Prerequisites: OrbStack running, `talosctl`, `kubectl`, and `jq`. The first `dev:flux` on a new cluster also needs `age-keygen` and a signed-in `op` session to restore the dev age key.
 
 ```shell
-bazel run //homelab/k8s/clusters/dev:up        # create/start node and seed ESO token (pass `-- <field>` to override label `credential`)
-bazel run //homelab/k8s/clusters/dev:flux      # install Flux once manifests are on main
+bazel run //homelab/k8s/clusters/dev:up        # create/start the node
+bazel run //homelab/k8s/clusters/dev:flux      # install Flux and restore the age key if missing
 bazel run //homelab/k8s/clusters/dev:down      # stop node, preserve state and PVCs
 bazel run //homelab/k8s/clusters/dev:destroy   # delete node, credentials, Docker network, and all local PVCs
-bazel run //homelab/k8s/clusters/dev:seed-eso  # reseed the ESO 1Password token separately
 ```
 
 - **Traefik dashboard:** `https://traefik.dev.brodsky.club`, or `kubectl --context admin@homelab-dev-orbstack -n traefik port-forward deployment/traefik 9001:9001`.
 - **Observability:** Dev-only stack (`grafana.dev.brodsky.club`). See `k8s/platform/observability/README.md`.
 - **Legacy QEMU dev cluster:** Retired manifests/scripts are at git commit `d3820c52a5404851b9e96d7a748d53aa07d2a854`.
 
-### Dev 1Password Secrets
+### Dev SOPS Secrets
 
-Bootstrap token lives in the operator-only `Selfhosted` vault (`homelab-dev-service-account` → `credential`), scoped to read only `homelab-dev`.
+Dev credential values live in `*.sops.yaml` files alongside the dev overlays. `.sops.yaml` contains the public age recipient. For a fresh cluster, run `dev:flux` once the manifests are on `main`: it restores the matching private identity from the 1Password Document `Selfhosted/homelab-dev-sops-age` into `flux-system/sops-age`. Flux then decrypts locally; ordinary reconciliation does not contact 1Password.
 
-Required items in `homelab-dev`:
-
-| Item | Fields | Used by |
-| --- | --- | --- |
-| `cloudflare` | `credential` | cert-manager DNS-01 (`*.dev.brodsky.club`) |
-| `tailscale-operator` | `client_id`, `client_secret` | Tailscale Operator (see `k8s/platform/tailscale/README.md`) |
-| `observability-grafana` | `credential` | Grafana admin password |
-| `observability-pushover` | `user-key`, `app-token` | Alertmanager Pushover notifications |
-| `postgres-cnpg-dev-smoke` | `username` (`smoke`), `credential` | CNPG `apps-db` initial smoke DB |
-| `postgres-cnpg-dev-wallabag` | `username` (`wallabag`), `credential` | CNPG + Wallabag |
-| `postgres-cnpg-dev-miniflux` | `username` (`miniflux`), `credential`, `admin-password` | CNPG + Miniflux (initial user `vadim`) |
-| `postgres-cnpg-dev-linkding` | `username` (`linkding`), `credential` | CNPG + Linkding |
-| `postgres-cnpg-dev-litellm` | `username` (`litellm`), `credential` | CNPG + LiteLLM |
-| `litellm-dev` | `master-key`, `salt-key`, `username`, `password` | LiteLLM admin and encryption settings |
-| `postgres-cnpg-dev-bifrost` | `username` (`bifrost`), `credential` | Retained Bifrost database credential |
-| `bifrost-dev` | `encryption-key`, `setup-token` | Retained Bifrost 1Password item |
-| `authelia-dev` | `session-secret`, `storage-encryption-key`, `reset-password-jwt-secret`, `oidc-hmac-secret`, `oidc-issuer-private-key.pem` (top-level file attachment), `linkding-client-secret`, `linkding-client-secret-hash` | Authelia + Linkding OIDC |
-| `authelia-user-01` | `user`, `displayname`, `password-hash`, `email` | Authelia file user DB (`authelia-users` ExternalSecret) |
+Edit dev credentials with `sops edit <file.sops.yaml>` using the dev age identity. Keep database credentials synchronized between the application's Secret and its CNPG role Secret. Restart a workload that consumes a changed value through an environment variable once Flux has applied it.
 
 ### Dev CloudNativePG & Wallabag
 
-Dev runs single-instance PostgreSQL 18.7 (`apps-db`, 1 Gi `local-path` PVC) serving Wallabag, Miniflux, Linkding, and LiteLLM over TLS (`sslmode=require` to `apps-db-rw.postgres-cnpg.svc.cluster.local:5432`). The Bifrost database and its 1Password items are retained for the legacy data and credentials.
+Dev runs single-instance PostgreSQL 18.7 (`apps-db`, 1 Gi `local-path` PVC) serving Wallabag, Miniflux, Linkding, and LiteLLM over TLS (`sslmode=require` to `apps-db-rw.postgres-cnpg.svc.cluster.local:5432`). The Bifrost database and its role credential are retained for legacy data.
 
 On a fresh dev cluster, Wallabag's init container runs migrations without creating a user. Create the first admin interactively:
 
@@ -101,7 +83,7 @@ kubectl -n wallabag exec -it deployment/wallabag -c wallabag -- \
 ### LiteLLM (dev only)
 
 LiteLLM is available at <https://litellm.dev.brodsky.club/ui/>. The admin
-login is stored in the `litellm-dev` item in `homelab-dev`. In LiteLLM's
+login is stored in `k8s/apps/litellm/overlays/dev/auth-secret.sops.yaml`. In LiteLLM's
 **Models** UI, add a model and its provider credentials, then create inference
 virtual keys for clients.
 
@@ -114,11 +96,11 @@ retained for seven days, with prompt and response bodies disabled.
 
 Authelia runs in dev (`auth.dev.brodsky.club`) using the file user backend and SQLite on a 1 Gi `local-path` PVC, reconciled by `dev-platform`. Linkding (`linkding.dev.brodsky.club`) is its OIDC client. Authelia is not yet deployed to prod (prod should use PostgreSQL storage).
 
-Helper commands for `authelia-dev` / `authelia-user-01` secrets:
+Helper commands for the SOPS credentials and user database in `k8s/platform/authelia/overlays/dev/`:
 
 ```shell
 openssl rand -hex 32                                                                          # reset-password-jwt-secret (>=64 hex chars)
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048                                  # oidc-issuer-private-key.pem attachment
+ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048                                  # OIDC issuer private key
 docker run --rm -it authelia/authelia:4.39.28 authelia crypto hash generate argon2            # user password-hash
 docker run --rm -it authelia/authelia:4.39.28 authelia crypto hash generate pbkdf2 --variant sha512  # linkding-client-secret-hash
 ```

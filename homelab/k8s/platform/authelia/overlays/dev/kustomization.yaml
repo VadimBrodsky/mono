@@ -4,11 +4,27 @@ kind: Kustomization
 resources:
   - ../../base
   - configuration.yaml
-  - external-secret.yaml
-  - users-external-secret.yaml
+  - credentials-secret.sops.yaml
+  - users-secret.sops.yaml
   - httproute.yaml
 
 patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: authelia
+        namespace: authelia
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: credentials
+                secret:
+                  secretName: authelia-credentials-sops
+              - name: users
+                secret:
+                  secretName: authelia-users-sops
   - target:
       kind: PersistentVolumeClaim
       name: authelia-data

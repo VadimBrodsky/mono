@@ -1,29 +1,3 @@
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: apps-db-litellm
-  namespace: postgres-cnpg
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    name: onepassword-homelab-dev
-    kind: ClusterSecretStore
-  target:
-    creationPolicy: Owner
-    template:
-      type: kubernetes.io/basic-auth
-      mergePolicy: Merge
-      metadata:
-        labels:
-          cnpg.io/reload: "true"
-  data:
-    - secretKey: username
-      remoteRef:
-        key: postgres-cnpg-dev-litellm/username
-    - secretKey: password
-      remoteRef:
-        key: postgres-cnpg-dev-litellm/credential
----
 apiVersion: postgresql.cnpg.io/v1
 kind: DatabaseRole
 metadata:
@@ -36,7 +10,7 @@ spec:
   login: true
   password:
     mode: secret
-    secret: apps-db-litellm
+    secret: apps-db-litellm-sops
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Database

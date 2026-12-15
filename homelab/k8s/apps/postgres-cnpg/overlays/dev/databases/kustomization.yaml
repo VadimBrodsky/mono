@@ -3,8 +3,12 @@ kind: Kustomization
 
 resources:
   - wallabag.yaml
+  - wallabag-secret.sops.yaml
   - miniflux.yaml
   - miniflux-secret.sops.yaml
   - linkding.yaml
+  - linkding-secret.sops.yaml
   - bifrost.yaml
+  - bifrost-secret.sops.yaml
   - litellm.yaml
+  - litellm-secret.sops.yaml

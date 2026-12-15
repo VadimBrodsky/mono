@@ -13,7 +13,7 @@ spec:
   timeout: 15m
   dependsOn:
     - name: cert-manager
-    - name: onepassword-config
+    - name: dev-cert-manager-credentials
   healthChecks:
     - apiVersion: cert-manager.io/v1
       kind: Certificate

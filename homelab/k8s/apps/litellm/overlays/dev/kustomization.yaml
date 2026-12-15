@@ -3,8 +3,8 @@ kind: Kustomization
 
 resources:
   - ../../base
-  - auth-external-secret.yaml
-  - db-external-secret.yaml
+  - auth-secret.sops.yaml
+  - db-secret.sops.yaml
 
 patches:
   - patch: |-
@@ -20,3 +20,23 @@ patches:
                 env:
                   - name: PROXY_BASE_URL
                     value: https://litellm.dev.brodsky.club
+                  - name: DATABASE_URL
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-db-sops
+                  - name: LITELLM_MASTER_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops
+                  - name: LITELLM_SALT_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops
+                  - name: UI_USERNAME
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops
+                  - name: UI_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops

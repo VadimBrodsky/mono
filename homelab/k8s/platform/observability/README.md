@@ -9,14 +9,8 @@ Dev-only observability stack composed from pinned container images (no Helm): Pr
 
 All five StatefulSets patch `storageClassName` to `local-path` in `overlays/dev/`. Retention is time-based, not disk-capped—monitor disk usage on the dev node.
 
-## 1Password Secrets (`homelab-dev`)
+## Dev Secrets
 
-Synced via `onepassword-homelab-dev` before Flux marks `observability` Ready:
+Flux decrypts `overlays/dev/grafana-secret.sops.yaml` and `overlays/dev/pushover-secret.sops.yaml`.
 
-| 1Password item | Field | Target Secret / key |
-| --- | --- | --- |
-| `observability-grafana` | `credential` | `grafana-admin` / `password` |
-| `observability-pushover` | `user-key` | `alertmanager-pushover` / `user-key` |
-| `observability-pushover` | `app-token` | `alertmanager-pushover` / `app-token` |
-
-Grafana requires `grafana-admin` to start; Alertmanager starts without Pushover credentials (optional mount) but cannot send alerts until they sync.
+Grafana needs `grafana-admin-sops` (`password`) to start. Alertmanager can start without `alertmanager-pushover-sops`, but needs its `user-key` and `app-token` to send Pushover alerts.

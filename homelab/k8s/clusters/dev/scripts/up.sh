@@ -2,6 +2,11 @@
 set -euo pipefail
 umask 077
 
+if [[ $# -ne 0 ]]; then
+  echo "usage: dev:up" >&2
+  exit 2
+fi
+
 source "${BUILD_WORKSPACE_DIRECTORY:?Run this script using bazel run}/homelab/k8s/clusters/dev/scripts/orbstack-state.sh"
 command -v kubectl >/dev/null || { echo "error: kubectl is required" >&2; exit 1; }
 
@@ -50,5 +55,3 @@ kubectl --context "$context" wait --for=condition=Ready nodes --all --timeout=18
 kubectl --context "$context" -n kube-system rollout status daemonset/kube-proxy --timeout=180s
 kubectl --context "$context" -n kube-system rollout status deployment/coredns --timeout=180s
 kubectl --context "$context" get nodes
-
-"$repo_dir/scripts/seed-eso.sh" "$@"

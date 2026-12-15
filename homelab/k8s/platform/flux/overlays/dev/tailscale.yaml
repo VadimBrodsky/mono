@@ -10,9 +10,12 @@ spec:
   sourceRef:
     kind: GitRepository
     name: homelab
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   timeout: 10m
   dependsOn:
-    - name: onepassword-config
     - name: traefik
   healthChecks:
     - apiVersion: apps/v1

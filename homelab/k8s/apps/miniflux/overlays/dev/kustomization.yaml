@@ -3,7 +3,6 @@ kind: Kustomization
 
 resources:
   - ../../base
-  - cnpg-external-secret.yaml
   - cnpg-secret.sops.yaml
 
 patches:
@@ -33,17 +32,17 @@ patches:
                   - name: PGUSER
                     valueFrom:
                       secretKeyRef:
-                        name: miniflux-cnpg
+                        name: miniflux-cnpg-sops
                         key: username
                   - name: PGPASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: miniflux-cnpg
+                        name: miniflux-cnpg-sops
                         key: password
                   - name: ADMIN_PASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: miniflux-cnpg
+                        name: miniflux-cnpg-sops
                         key: admin-password
   - target:
       group: gateway.networking.k8s.io
