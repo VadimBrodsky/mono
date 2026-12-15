@@ -8,6 +8,11 @@ export KUBECONFIG="$PWD/.state/orbstack/kubeconfig"
 
 command -v kubectl >/dev/null || { echo "error: kubectl is required" >&2; exit 1; }
 
+if [[ $# -gt 1 ]] || [[ $# -eq 1 && $1 != --initialize ]]; then
+  echo "usage: dev:flux [-- --initialize]" >&2
+  exit 2
+fi
+
 if [[ ! -s "$KUBECONFIG" ]]; then
   echo "error: Talos dev kubeconfig not found at $KUBECONFIG" >&2
   echo "Start the Talos dev cluster first." >&2
@@ -40,10 +45,27 @@ kubectl --context "$CONTEXT" apply -k flux
 
 kubectl --context "$CONTEXT" -n flux-system wait \
   --for=condition=Ready gitrepository/homelab --timeout=300s
+
+kubectl --context "$CONTEXT" -n flux-system wait \
+  --for=condition=Ready kustomization/dev-infisical-db --timeout=1800s
+kubectl --context "$CONTEXT" -n infisical wait \
+  --for=create deployment/infisical --timeout=1800s
+
+"$PWD/scripts/seed-infisical.sh" "$@"
+
+if [[ ${1:-} == --initialize ]]; then
+  kubectl --context "$CONTEXT" -n infisical rollout status deployment/infisical --timeout=300s
+  kubectl --context "$CONTEXT" -n flux-system wait \
+    --for=condition=Ready kustomization/traefik --timeout=1800s
+  echo "Finish the initial Infisical setup at https://infisical.dev.brodsky.club (see readme.md)."
+  exit 0
+fi
+
 kubectl --context "$CONTEXT" -n flux-system wait \
   --for=condition=Ready kustomization/flux-system --timeout=1800s
 
-for kustomization in dev-platform local-path gateway-api-crds external-secrets cert-manager; do
+for kustomization in dev-platform local-path gateway-api-crds external-secrets cert-manager \
+  dev-infisical-db dev-infisical dev-infisical-store; do
   kubectl --context "$CONTEXT" -n flux-system wait \
     --for=condition=Ready "kustomization/${kustomization}" --timeout=1800s
 done
