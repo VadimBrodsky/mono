@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - wallabag.yaml
   - miniflux.yaml
+  - miniflux-secret.sops.yaml
   - linkding.yaml
   - bifrost.yaml
   - litellm.yaml

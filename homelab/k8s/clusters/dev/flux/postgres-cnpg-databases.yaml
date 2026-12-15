@@ -10,6 +10,10 @@ spec:
   sourceRef:
     kind: GitRepository
     name: homelab
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   timeout: 10m
   dependsOn:
     - name: dev-postgres-cnpg

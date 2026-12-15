@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../base
   - cnpg-external-secret.yaml
+  - cnpg-secret.sops.yaml
 
 patches:
   - patch: |-
