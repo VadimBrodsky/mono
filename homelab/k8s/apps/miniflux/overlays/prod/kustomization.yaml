@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../base
   - cnpg-secret.sops.yaml
+  - oidc-secret.sops.yaml
 
 patches:
   - patch: |-
@@ -45,6 +46,31 @@ patches:
                     $patch: delete
                   - name: ADMIN_PASSWORD
                     $patch: delete
+                  - name: OAUTH2_PROVIDER
+                    value: oidc
+                  - name: OAUTH2_OIDC_PROVIDER_NAME
+                    value: Authelia
+                  - name: OAUTH2_OIDC_DISCOVERY_ENDPOINT
+                    value: https://auth.brodsky.club
+                  - name: OAUTH2_CLIENT_ID
+                    value: miniflux
+                  - name: OAUTH2_CLIENT_SECRET
+                    valueFrom:
+                      secretKeyRef:
+                        name: miniflux-oidc-sops
+                        key: client-secret
+                  - name: OAUTH2_REDIRECT_URL
+                    value: https://miniflux.brodsky.club/oauth2/oidc/callback
+                  - name: OAUTH2_USER_CREATION
+                    value: "1"
+                  - name: OAUTH2_ADDITIONAL_SCOPES
+                    value: groups
+                  - name: OAUTH2_GROUP_CLAIM
+                    value: groups
+                  - name: OAUTH2_ADMIN_GROUP
+                    value: miniflux-admins
+                  - name: DISABLE_LOCAL_AUTH
+                    value: "1"
   - target:
       group: gateway.networking.k8s.io
       version: v1

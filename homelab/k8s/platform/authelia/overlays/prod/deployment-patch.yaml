@@ -9,8 +9,9 @@ spec:
   template:
     metadata:
       annotations:
-        # Bump when users-secret.sops.yaml changes: projected Secret updates swap symlinks.
-        homelab.brodsky.club/authelia-users-revision: "2"
+        # Bump when configuration.yaml or users-secret.sops.yaml changes: force a
+        # rollout so Authelia loads the updated config and mounted user database.
+        homelab.brodsky.club/authelia-users-revision: "3"
     spec:
       containers:
         - name: authelia
