@@ -10,22 +10,16 @@ spec:
   sourceRef:
     kind: GitRepository
     name: homelab
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   timeout: 30m
   dependsOn:
     - name: traefik
     - name: prod-postgres-cnpg-databases
   healthChecks:
-    - apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      name: linkding-cnpg
-      namespace: linkding
     - apiVersion: apps/v1
       kind: Deployment
       name: linkding
       namespace: linkding
-  healthCheckExprs:
-    - apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      current: >-
-        has(status.conditions) &&
-        status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')

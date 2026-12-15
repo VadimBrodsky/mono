@@ -10,7 +10,7 @@ spec:
   login: true
   password:
     mode: secret
-    secret: apps-db-miniflux
+    secret: apps-db-miniflux-sops
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Database

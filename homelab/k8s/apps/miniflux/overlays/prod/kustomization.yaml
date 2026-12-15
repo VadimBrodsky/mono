@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - cnpg-secret.sops.yaml
   - cnpg-external-secret.yaml
 
 patches:
@@ -33,12 +34,12 @@ patches:
                   - name: PGUSER
                     valueFrom:
                       secretKeyRef:
-                        name: miniflux-cnpg
+                        name: miniflux-cnpg-sops
                         key: username
                   - name: PGPASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: miniflux-cnpg
+                        name: miniflux-cnpg-sops
                         key: password
                   - name: RUN_MIGRATIONS
                     value: "0"

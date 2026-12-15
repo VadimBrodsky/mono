@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../base
   - cnpg-external-secret.yaml
+  - cnpg-secret.sops.yaml
 
 patches:
   - patch: |-
@@ -44,12 +45,12 @@ patches:
                     value: null
                     valueFrom:
                       secretKeyRef:
-                        name: linkding-cnpg
+                        name: linkding-cnpg-sops
                         key: username
                   - name: LD_DB_PASSWORD
                     valueFrom:
                       secretKeyRef:
-                        name: linkding-cnpg
+                        name: linkding-cnpg-sops
                         key: password
                   - name: LD_DB_OPTIONS
                     value: '{"sslmode":"require","sslcertmode":"disable"}'

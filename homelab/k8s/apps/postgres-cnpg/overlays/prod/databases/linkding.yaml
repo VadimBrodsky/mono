@@ -10,7 +10,7 @@ spec:
   login: true
   password:
     mode: secret
-    secret: apps-db-linkding
+    secret: apps-db-linkding-sops
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Database
