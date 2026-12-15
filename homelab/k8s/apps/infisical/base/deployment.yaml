@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: infisical
+  labels:
+    app.kubernetes.io/name: infisical
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: infisical
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: infisical
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: infisical
+          image: infisical/infisical:v0.167.26@sha256:373b80fd9fc34e813b569c5150968e0f30af691d8106855a33805cfbf321698b
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_CONNECTION_URI
+              valueFrom:
+                secretKeyRef:
+                  name: infisical-db-app
+                  key: uri
+            - name: REDIS_URL
+              value: redis://infisical-redis.infisical.svc.cluster.local:6379
+            - name: SITE_URL
+              value: https://infisical.dev.brodsky.club
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: infisical-runtime
+                  key: ENCRYPTION_KEY
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: infisical-runtime
+                  key: AUTH_SECRET
+            - name: INSTANCE_SETUP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: infisical-runtime
+                  key: INSTANCE_SETUP_TOKEN
+          resources:
+            requests:
+              cpu: 500m
+              memory: 768Mi
+          startupProbe:
+            httpGet:
+              path: /api/status
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/status
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5

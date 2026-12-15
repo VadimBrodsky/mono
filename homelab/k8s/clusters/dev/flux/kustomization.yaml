@@ -18,6 +18,7 @@ resources:
   - postgres-cnpg-credentials.yaml
   - postgres-cnpg.yaml
   - postgres-cnpg-databases.yaml
+  - infisical.yaml
   - litellm.yaml
   - litellm-route.yaml
   - linkding.yaml
