@@ -12,13 +12,13 @@ homelab/
     ├── clusters/
     │   ├── dev/                # OrbStack Talos patch, Bazel scripts, dev Flux root
     │   ├── prod/               # Prod Talos patch, OpenTofu/bootstrap/Bazel scripts, prod Flux root
-    │   └── lib/                # Shared shell helpers (seed-eso, set-context)
+    │   └── lib/                # Shared shell helpers (set-context)
     └── platform/               # Cluster controllers and services
         ├── flux/install/       # Pinned Flux v2.10.0 bundle
         └── flux/overlays/      # Per-cluster platform Flux Kustomizations (dev/, prod/)
 ```
 
-Platform components live under `k8s/platform/`: `gateway-api`, `external-secrets`, `cert-manager`, `traefik`, `cloudnative-pg`, `radar`, `local-path` (dev), `tailscale` (dev), `observability` (dev), `authelia` (dev), `longhorn` (prod), and `kube-vip` (prod).
+Platform components live under `k8s/platform/`: `gateway-api`, `cert-manager`, `traefik`, `cloudnative-pg`, `radar`, `local-path` (dev), `tailscale` (dev), `observability` (dev), `authelia` (dev), `longhorn` (prod), and `kube-vip` (prod).
 
 ## Shell Context & K9s
 
@@ -138,7 +138,6 @@ Point LAN DNS records for `<app>.brodsky.club` at `192.168.4.5`. Keep public DNS
 - Operator-only `Selfhosted` vault items:
   - `rofu@pve`: `token-id` (`rofu@pve!homelab`), `token-secret`
   - `homelab-prod-opentofu`: `passphrase` (>= 16 chars, encrypts state and plans)
-  - `homelab-prod-service-account`: `credential` (scoped to `homelab-prod` only)
   - `homelab-prod-talos-secrets`: 1Password Document (`secrets.yaml`), generated **once**:
 
     ```bash
@@ -148,35 +147,26 @@ Point LAN DNS records for `<app>.brodsky.club` at `192.168.4.5`. Keep public DNS
         --title homelab-prod-talos-secrets --file-name secrets.yaml
     ```
 
-- `homelab-prod` vault items:
-
-| Item | Fields | Used by |
-| --- | --- | --- |
-| `cloudflare` | `credential` | cert-manager DNS-01 (`*.brodsky.club` → `traefik/prod-wildcard-tls`) |
-| `postgres-cnpg-prod-miniflux` | `username` (`miniflux`), `password` | CNPG `apps-db` + Miniflux |
-| `postgres-cnpg-prod-linkding` | `username` (`linkding`), `password` | CNPG `apps-db` + Linkding |
-
 ### Bring-up
 
 ```shell
 bazel run //homelab/k8s/clusters/prod:plan      # saves encrypted plan in k8s/clusters/prod/.state/
-bazel run //homelab/k8s/clusters/prod:up        # applies VM creation/no-op plan, configures Talos, bootstraps etcd, seeds ESO
+bazel run //homelab/k8s/clusters/prod:up        # applies VM creation/no-op plan, configures Talos, bootstraps etcd
 bazel run //homelab/k8s/clusters/prod:flux      # installs Flux and applies k8s/clusters/prod/flux/
-bazel run //homelab/k8s/clusters/prod:seed-eso  # reseed the ESO 1Password token separately
 ```
 
-- Use `prod:up -- --resume` if VMs exist and Talos bootstrap or ESO seeding needs retry; the script intentionally refuses a second `etcd` bootstrap once attempted.
+- Use `prod:up -- --resume` if VMs exist and Talos bootstrap needs retry; the script intentionally refuses a second `etcd` bootstrap once attempted.
 - Encrypted OpenTofu state (`proxmox.tfstate`) and generated configs live in ignored `k8s/clusters/prod/.state/`; back up `proxmox.tfstate` off-host.
 
 ### Prod SOPS Key
 
 Prod has a separate age identity from dev. `.sops.yaml` selects the public recipient for `*.sops.yaml` files under prod app and platform overlays. `prod:flux` checks `flux-system/sops-age` before applying the prod GitOps root. If the Secret is absent, it restores the identity from the operator-only 1Password Document `Selfhosted/homelab-prod-sops-age`; if present, it validates the existing identity. A recipient mismatch stops bootstrap. Install `age-keygen` on the operator workstation and sign in to `op` when restoring the key.
 
-During the migration, prod workloads still use ESO and its separately seeded 1Password token.
+Prod credentials use SOPS, with Flux decrypting them locally using the prod age identity.
 
 ### What Prod Reconciles
 
-- **Platform (`k8s/platform/flux/overlays/prod/`):** Gateway API CRDs, ESO + 1Password store, cert-manager (staging → production `*.brodsky.club` wildcard cert), Longhorn, CloudNativePG, kube-vip, Traefik, and Radar (`radar.brodsky.club`).
+- **Platform (`k8s/platform/flux/overlays/prod/`):** Gateway API CRDs, SOPS-backed credentials, cert-manager (staging → production `*.brodsky.club` wildcard cert), Longhorn, CloudNativePG, kube-vip, Traefik, and Radar (`radar.brodsky.club`).
 - **In-cluster workloads (`k8s/clusters/prod/flux/`):**
   - `apps-db` (CNPG PostgreSQL 18.7, 1 instance, 10 Gi Longhorn PVC) with `miniflux` and `linkding` databases/roles.
   - **Miniflux** (`miniflux.brodsky.club`) — runtime migrations (`RUN_MIGRATIONS=0`), admin creation, and auto-archiving are disabled; run schema migrations explicitly before image upgrades.

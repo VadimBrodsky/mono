@@ -69,10 +69,6 @@ rules:
     resources: ["*"]
     verbs: [get, list, watch]
   - apiGroups:
-      - external-secrets.io
-    resources: ["*"]
-    verbs: [get, list, watch]
-  - apiGroups:
       - gateway.networking.k8s.io
     resources: ["*"]
     verbs: [get, list, watch]

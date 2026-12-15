@@ -10,7 +10,6 @@ need tofu op jq talosctl kubectl
 if [[ $# == 0 ]]; then
   [[ -s "$plan" ]] || die "no saved plan; run prod:plan, or use --resume after a successful apply"
   op item get homelab-prod-talos-secrets --vault Selfhosted >/dev/null
-  op read 'op://Selfhosted/homelab-prod-service-account/credential' >/dev/null
   tofu_run show -json "$plan" |
     jq -e 'all(.resource_changes[]?; .type == "proxmox_virtual_environment_vm"
       and (.change.actions == ["create"] or .change.actions == ["no-op"]))' >/dev/null ||
@@ -27,4 +26,3 @@ tofu_run state list | diff - <(
 ) || die "OpenTofu state does not contain exactly the three prod VMs"
 bash "$prod/scripts/bootstrap-talos.sh" \
   "$state_dir" "$tofu_dir/cluster.json" "$prod/talos/controlplane.patch.yaml"
-"$prod/scripts/seed-eso.sh"

@@ -19,8 +19,3 @@ sh_binary(
     name = "k9s",
     srcs = ["scripts/k9s.sh"],
 )
-
-sh_binary(
-    name = "seed-eso",
-    srcs = ["scripts/seed-eso.sh"],
-)

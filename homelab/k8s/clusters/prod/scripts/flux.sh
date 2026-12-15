@@ -35,7 +35,6 @@ if ! expected_recipient=$(awk '
 ' "$homelab/.sops.yaml"); then
   die "homelab/.sops.yaml must contain exactly one 'age: <recipient> # prod' line"
 fi
-kube get secret onepassword-service-account-token -n external-secrets -o name >/dev/null
 kube wait --for=condition=Ready node/talos-prod-01 node/talos-prod-02 node/talos-prod-03 --timeout=120s
 kube apply -k "$homelab/k8s/platform/flux/install"
 for controller in source-controller kustomize-controller; do
@@ -69,6 +68,6 @@ else
 fi
 
 kube apply -k "$prod/flux"
-for component in flux-system prod-platform gateway-api-crds external-secrets cert-manager longhorn; do
+for component in flux-system prod-platform gateway-api-crds cert-manager longhorn; do
   kube -n flux-system wait --for=condition=Ready "kustomization/$component" --timeout=1200s
 done
