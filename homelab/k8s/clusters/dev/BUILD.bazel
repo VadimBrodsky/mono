@@ -34,13 +34,3 @@ sh_binary(
     name = "seed-eso",
     srcs = ["scripts/seed-eso.sh"],
 )
-
-sh_binary(
-    name = "seed-infisical",
-    srcs = ["scripts/seed-infisical.sh"],
-)
-
-sh_binary(
-    name = "backup-infisical",
-    srcs = ["scripts/backup-infisical.sh"],
-)

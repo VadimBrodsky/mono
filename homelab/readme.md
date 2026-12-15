@@ -50,11 +50,11 @@ flux reconcile kustomization <name> -n flux-system --with-source
 
 Single schedulable Talos `v1.14.5` (Kubernetes `v1.35.8`) container in OrbStack Docker on `10.218.0.0/24`. Traefik NodePorts map to Mac loopback `80`/`443`; Tailscale exposes `*.dev.brodsky.club` privately over the tailnet (see `k8s/platform/tailscale/README.md`). Local state and kubeconfig live in the ignored `k8s/clusters/dev/.state/orbstack/`. Storage uses `local-path` (`/var/local-path-provisioner`).
 
-Prerequisites: OrbStack running, signed-in `op`, `talosctl`, `kubectl`, `jq`. First-time Infisical initialization also uses `openssl`.
+Prerequisites: OrbStack running, signed-in `op`, `talosctl`, `kubectl`, `jq`.
 
 ```shell
 bazel run //homelab/k8s/clusters/dev:up        # create/start node and seed ESO token (pass `-- <field>` to override label `credential`)
-bazel run //homelab/k8s/clusters/dev:flux      # install Flux and restore Infisical once manifests are on main
+bazel run //homelab/k8s/clusters/dev:flux      # install Flux once manifests are on main
 bazel run //homelab/k8s/clusters/dev:down      # stop node, preserve state and PVCs
 bazel run //homelab/k8s/clusters/dev:destroy   # delete node, credentials, Docker network, and all local PVCs
 bazel run //homelab/k8s/clusters/dev:seed-eso  # reseed the ESO 1Password token separately
@@ -63,23 +63,6 @@ bazel run //homelab/k8s/clusters/dev:seed-eso  # reseed the ESO 1Password token 
 - **Traefik dashboard:** `https://traefik.dev.brodsky.club`, or `kubectl --context admin@homelab-dev-orbstack -n traefik port-forward deployment/traefik 9001:9001`.
 - **Observability:** Dev-only stack (`grafana.dev.brodsky.club`). See `k8s/platform/observability/README.md`.
 - **Legacy QEMU dev cluster:** Retired manifests/scripts are at git commit `d3820c52a5404851b9e96d7a748d53aa07d2a854`.
-
-### Dev Infisical
-
-Infisical is available over the dev tailnet at <https://infisical.dev.brodsky.club>. Flux runs it with its own CloudNativePG database (5 GiB `local-path`) and an internal, ephemeral Redis. ESO connects to the internal Infisical Service using the read-only `infisical-dev` store. Existing dev consumers remain on their current store during the recovery trial.
-
-On the **first** deployment only:
-
-1. Run `bazel run //homelab/k8s/clusters/dev:flux -- --initialize` once the manifests are on `main`. Source the dev `scripts/set-context.sh`, then get the setup token: `kubectl -n infisical get secret infisical-runtime -o json | jq -r '.data.INSTANCE_SETUP_TOKEN | @base64d'`.
-2. Create the administrator in the web UI and create the Secret Manager project `homelab-dev` (slug `homelab-dev`, environment `dev`). Import the dev values you want to migrate. To preserve existing ESO references on cutover, use `/<1Password item>/<field>` (for example, `/litellm-dev/master-key`), including the PEM contents for the Authelia attachment.
-3. Create a machine identity with the project **Viewer** role and Universal Auth. Run `bazel run //homelab/k8s/clusters/dev:seed-infisical -- --set-eso` to enter its client ID and secret. Run the backup command to save the first copy.
-
-```shell
-bazel run //homelab/k8s/clusters/dev:backup-infisical  # replace the stored backup with the current instance
-bazel run //homelab/k8s/clusters/dev:seed-infisical    # restore an empty database or skip an initialized instance
-```
-
-The single Document `Selfhosted/homelab-dev-infisical-backup` contains a PostgreSQL dump and the matching runtime Secret (Infisical keys and ESO login). Take a backup after changes you want to keep and before `dev:destroy`. A plain `dev:flux` on a recreated cluster restores the dump in one PostgreSQL transaction, then applies the runtime Secret to start Infisical. If the restore fails, fix the error and retry. If the database committed but the Secret write failed, the next run stops rather than overwriting that database; verify the database and recover the startup Secret from the same archive, or restore to a fresh empty database.
 
 ### Dev 1Password Secrets
 
