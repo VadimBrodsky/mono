@@ -1,0 +1,8 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+  {% if user.is_authenticated %}
+    <p>Sign in with your Authelia admin account to access Linkding administration.</p>
+  {% endif %}
+  <p><a href="{% url 'oidc_authentication_init' %}?next={{ next|urlencode }}">Login with OIDC</a></p>
+{% endblock %}

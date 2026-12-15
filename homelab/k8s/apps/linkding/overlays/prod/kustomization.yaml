@@ -6,6 +6,13 @@ resources:
   - cnpg-secret.sops.yaml
   - oidc-secret.sops.yaml
 
+configMapGenerator:
+  - name: linkding-oidc-only
+    namespace: linkding
+    files:
+      - custom.py
+      - admin-login.html
+
 patches:
   - target:
       group: gateway.networking.k8s.io
@@ -29,8 +36,21 @@ patches:
           type: Recreate
         template:
           spec:
+            volumes:
+              - name: oidc-only
+                configMap:
+                  name: linkding-oidc-only
             containers:
               - name: linkding
+                volumeMounts:
+                  - name: oidc-only
+                    mountPath: /etc/linkding/bookmarks/settings/custom.py
+                    subPath: custom.py
+                    readOnly: true
+                  - name: oidc-only
+                    mountPath: /etc/linkding/bookmarks/templates/admin/login.html
+                    subPath: admin-login.html
+                    readOnly: true
                 env:
                   - name: LD_DB_HOST
                     value: apps-db-rw.postgres-cnpg.svc.cluster.local
@@ -50,6 +70,8 @@ patches:
                   - name: LD_CSRF_TRUSTED_ORIGINS
                     value: https://linkding.brodsky.club
                   - name: LD_ENABLE_OIDC
+                    value: "True"
+                  - name: LD_DISABLE_LOGIN_FORM
                     value: "True"
                   - name: OIDC_USE_PKCE
                     value: "True"

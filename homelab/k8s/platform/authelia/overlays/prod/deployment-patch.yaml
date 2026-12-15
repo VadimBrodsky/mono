@@ -7,6 +7,10 @@ spec:
   strategy:
     type: Recreate
   template:
+    metadata:
+      annotations:
+        # Bump when users-secret.sops.yaml changes: projected Secret updates swap symlinks.
+        homelab.brodsky.club/authelia-users-revision: "2"
     spec:
       containers:
         - name: authelia

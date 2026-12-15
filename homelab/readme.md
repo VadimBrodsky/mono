@@ -96,9 +96,9 @@ retained for seven days, with prompt and response bodies disabled.
 
 Dev uses `auth.dev.brodsky.club` and SQLite on a 1 Gi `local-path` PVC. Prod uses `auth.brodsky.club` and a dedicated `authelia` database on CNPG `apps-db`. Both use a SOPS-encrypted file user database, with a separate user list and credentials per cluster. Linkding is the native OIDC client for each cluster.
 
-In prod, `auth.brodsky.club` resolves on the LAN and from Linkding pods to Traefik at `192.168.4.5`. The initial Authelia account is `vadim`; its generated password is in `Selfhosted/homelab-prod-authelia-owner` in 1Password.
+In prod, `auth.brodsky.club` resolves on the LAN and from Linkding pods to Traefik at `192.168.4.5`. The Authelia login for everyday bookmarks is `vadim` (`Selfhosted/homelab-prod-authelia-owner` in 1Password). The separate Linkding admin signs in as `root` (`Selfhosted/homelab-prod-authelia-admin`).
 
-Before disabling Linkding password login, verify that OIDC opens the existing bookmark account and confirm how the separate local `root` admin will sign in. Linkding associates OIDC logins by email, so keep the Authelia email aligned with the existing Linkding account.
+Production Linkding uses OIDC for browser and admin sign-in. Linkding associates OIDC logins by email, so keep each Authelia email aligned with the corresponding Linkding account. Verify that OIDC opens the separate `root` admin before rolling out the OIDC-only Linkding overlay. Existing API tokens still work.
 
 When CNPG renews the `apps-db` server CA, refresh `k8s/platform/authelia/overlays/prod/postgres-ca.crt` before the checked-in copy expires. Use only `ca.crt` from the server CA Secret reported by the `apps-db` Cluster, and verify it against the server certificate for `apps-db-rw.postgres-cnpg.svc.cluster.local`. The generated ConfigMap name changes with the CA and triggers an Authelia rollout.
 
