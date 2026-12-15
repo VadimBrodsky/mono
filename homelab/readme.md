@@ -18,7 +18,7 @@ homelab/
         └── flux/overlays/      # Per-cluster platform Flux Kustomizations (dev/, prod/)
 ```
 
-Platform components live under `k8s/platform/`: `gateway-api`, `cert-manager`, `traefik`, `cloudnative-pg`, `radar`, `local-path` (dev), `tailscale` (dev), `observability` (dev), `authelia` (dev), `longhorn` (prod), and `kube-vip` (prod).
+Platform components live under `k8s/platform/`: `gateway-api`, `cert-manager`, `traefik`, `cloudnative-pg`, `radar`, `local-path` (dev), `tailscale` (dev), `observability` (dev), `authelia`, `longhorn` (prod), and `kube-vip` (prod).
 
 ## Shell Context & K9s
 
@@ -92,9 +92,15 @@ LiteLLM stores configuration and spend data in the `litellm` database on
 configuration and spend history across pod replacement. Spend logs are
 retained for seven days, with prompt and response bodies disabled.
 
-### Authentication (Authelia, dev only)
+### Authentication (Authelia)
 
-Authelia runs in dev (`auth.dev.brodsky.club`) using the file user backend and SQLite on a 1 Gi `local-path` PVC, reconciled by `dev-platform`. Linkding (`linkding.dev.brodsky.club`) is its OIDC client. Authelia is not yet deployed to prod (prod should use PostgreSQL storage).
+Dev uses `auth.dev.brodsky.club` and SQLite on a 1 Gi `local-path` PVC. Prod uses `auth.brodsky.club` and a dedicated `authelia` database on CNPG `apps-db`. Both use a SOPS-encrypted file user database, with a separate user list and credentials per cluster. Linkding is the native OIDC client for each cluster.
+
+In prod, `auth.brodsky.club` resolves on the LAN and from Linkding pods to Traefik at `192.168.4.5`. The initial Authelia account is `vadim`; its generated password is in `Selfhosted/homelab-prod-authelia-owner` in 1Password.
+
+Before disabling Linkding password login, verify that OIDC opens the existing bookmark account and confirm how the separate local `root` admin will sign in. Linkding associates OIDC logins by email, so keep the Authelia email aligned with the existing Linkding account.
+
+When CNPG renews the `apps-db` server CA, refresh `k8s/platform/authelia/overlays/prod/postgres-ca.crt` before the checked-in copy expires. Use only `ca.crt` from the server CA Secret reported by the `apps-db` Cluster, and verify it against the server certificate for `apps-db-rw.postgres-cnpg.svc.cluster.local`. The generated ConfigMap name changes with the CA and triggers an Authelia rollout.
 
 Helper commands for the SOPS credentials and user database in `k8s/platform/authelia/overlays/dev/`:
 
@@ -168,7 +174,7 @@ Prod credentials use SOPS, with Flux decrypting them locally using the prod age 
 
 - **Platform (`k8s/platform/flux/overlays/prod/`):** Gateway API CRDs, SOPS-backed credentials, cert-manager (staging → production `*.brodsky.club` wildcard cert), Longhorn, CloudNativePG, kube-vip, Traefik, and Radar (`radar.brodsky.club`).
 - **In-cluster workloads (`k8s/clusters/prod/flux/`):**
-  - `apps-db` (CNPG PostgreSQL 18.7, 1 instance, 10 Gi Longhorn PVC) with `miniflux` and `linkding` databases/roles.
+   - `apps-db` (CNPG PostgreSQL 18.7, 1 instance, 10 Gi Longhorn PVC) with `miniflux`, `linkding`, and `authelia` databases/roles.
   - **Miniflux** (`miniflux.brodsky.club`) — runtime migrations (`RUN_MIGRATIONS=0`), admin creation, and auto-archiving are disabled; run schema migrations explicitly before image upgrades.
   - **Linkding** (`linkding.brodsky.club`) — 2 Gi Longhorn PVC with `Recreate` strategy.
   - **Longhorn UI** (`longhorn.brodsky.club`) and **whoami** (`whoami.brodsky.club`, temporary ingress smoke test).

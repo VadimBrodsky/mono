@@ -1,0 +1,26 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: prod-authelia
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/platform/authelia/overlays/prod
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  timeout: 10m
+  dependsOn:
+    - name: traefik
+    - name: prod-postgres-cnpg-databases
+    - name: longhorn
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: authelia
+      namespace: authelia

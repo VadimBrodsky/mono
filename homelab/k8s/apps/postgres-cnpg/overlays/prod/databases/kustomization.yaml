@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - miniflux.yaml
   - linkding.yaml
+  - authelia.yaml
