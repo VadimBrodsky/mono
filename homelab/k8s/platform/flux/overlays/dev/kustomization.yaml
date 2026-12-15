@@ -5,7 +5,6 @@ resources:
   - local-path.yaml
   - cloudnative-pg.yaml
   - gateway-api.yaml
-  - external-secrets.yaml
   - cert-manager.yaml
   - cert-manager-credentials.yaml
   - tailscale.yaml
