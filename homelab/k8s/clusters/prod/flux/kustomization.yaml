@@ -22,5 +22,6 @@ resources:
   - postgres-cnpg-databases.yaml
   - miniflux.yaml
   - linkding.yaml
+  - wallabag.yaml
   - longhorn-ui.yaml
   - authelia.yaml
