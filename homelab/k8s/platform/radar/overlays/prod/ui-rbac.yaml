@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: radar-ui
+  namespace: radar
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: radar-ui-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: radar
+subjects:
+  - kind: ServiceAccount
+    name: radar-ui
+    namespace: radar
+  - kind: Group
+    name: "radar-oidc:radar-viewers"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: radar-ui-vadim-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: "radar-oidc:vadim"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: radar-ui-impersonation
+rules:
+  - apiGroups: [authorization.k8s.io]
+    resources: [subjectaccessreviews]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [users]
+    resourceNames: ["radar-oidc:vadim"]
+    verbs: [impersonate]
+  - apiGroups: [""]
+    resources: [groups]
+    resourceNames:
+      - "radar-oidc:radar-viewers"
+      - "radar-oidc:miniflux-admins"
+    verbs: [impersonate]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: radar-ui-impersonation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: radar-ui-impersonation
+subjects:
+  - kind: ServiceAccount
+    name: radar-ui
+    namespace: radar

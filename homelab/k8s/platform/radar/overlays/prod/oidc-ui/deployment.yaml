@@ -1,0 +1,62 @@
+[
+  {
+    "op": "replace",
+    "path": "/spec/selector/matchLabels/app.kubernetes.io~1name",
+    "value": "radar-ui"
+  },
+  {
+    "op": "replace",
+    "path": "/spec/template/metadata/labels/app.kubernetes.io~1name",
+    "value": "radar-ui"
+  },
+  {
+    "op": "replace",
+    "path": "/spec/template/spec/serviceAccountName",
+    "value": "radar-ui"
+  },
+  {
+    "op": "replace",
+    "path": "/spec/template/spec/containers/0/args",
+    "value": [
+      "--port=9280",
+      "--listen-address=0.0.0.0",
+      "--no-browser",
+      "--allowed-hosts=radar.brodsky.club",
+      "--auth-mode=oidc",
+      "--auth-oidc-issuer=https://auth.brodsky.club",
+      "--auth-oidc-client-id=radar",
+      "--auth-oidc-redirect-url=https://radar.brodsky.club/auth/callback",
+      "--auth-oidc-username-claim=preferred_username",
+      "--auth-oidc-username-prefix=radar-oidc:",
+      "--auth-oidc-groups-prefix=radar-oidc:",
+      "--auth-oidc-enable-pkce",
+      "--no-mcp"
+    ]
+  },
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/env/-",
+    "value": {
+      "name": "RADAR_OIDC_CLIENT_SECRET",
+      "valueFrom": {
+        "secretKeyRef": {
+          "name": "radar-ui-oidc-sops",
+          "key": "client-secret"
+        }
+      }
+    }
+  },
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/env/-",
+    "value": {
+      "name": "RADAR_AUTH_SECRET",
+      "valueFrom": {
+        "secretKeyRef": {
+          "name": "radar-ui-oidc-sops",
+          "key": "auth-secret"
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+nameSuffix: -ui
+
+resources:
+  - ../../../base/workload
+
+patches:
+  - path: deployment.yaml
+    target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: radar
+  - path: service.yaml
+    target:
+      version: v1
+      kind: Service
+      name: radar

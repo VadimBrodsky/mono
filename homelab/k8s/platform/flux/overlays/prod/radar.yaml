@@ -10,11 +10,20 @@ spec:
   sourceRef:
     kind: GitRepository
     name: homelab
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   timeout: 10m
   dependsOn:
     - name: traefik
+    - name: prod-authelia
   healthChecks:
     - apiVersion: apps/v1
       kind: Deployment
       name: radar
+      namespace: radar
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: radar-ui
       namespace: radar
