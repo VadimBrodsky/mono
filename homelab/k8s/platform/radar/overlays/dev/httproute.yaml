@@ -16,8 +16,8 @@ spec:
   rules:
     - matches:
         - path:
-            type: PathPrefix
-            value: /
+            type: Exact
+            value: /mcp-readonly
       backendRefs:
         - name: radar
           port: 9280

@@ -55,6 +55,17 @@ data:
             algorithm: RS256
             use: sig
             key: {{ secret "/secrets/oidc_issuer_private_key" | mindent 10 "|" | msquote }}
+        authorization_policies:
+          radar:
+            default_policy: deny
+            rules:
+              - policy: one_factor
+                subject: group:radar-viewers
+        claims_policies:
+          radar:
+            id_token:
+              - preferred_username
+              - groups
         clients:
           - client_id: linkding
             client_name: Linkding
@@ -85,6 +96,28 @@ data:
             pkce_challenge_method: S256
             redirect_uris:
               - https://miniflux.dev.brodsky.club/oauth2/oidc/callback
+            scopes:
+              - openid
+              - profile
+              - email
+              - groups
+            response_types:
+              - code
+            grant_types:
+              - authorization_code
+            access_token_signed_response_alg: none
+            userinfo_signed_response_alg: none
+            token_endpoint_auth_method: client_secret_basic
+          - client_id: radar
+            client_name: Radar
+            client_secret: {{ secret "/secrets/radar_client_secret_hash" | mindent 10 "|" | msquote }}
+            public: false
+            authorization_policy: radar
+            claims_policy: radar
+            require_pkce: true
+            pkce_challenge_method: S256
+            redirect_uris:
+              - https://radar.dev.brodsky.club/auth/callback
             scopes:
               - openid
               - profile

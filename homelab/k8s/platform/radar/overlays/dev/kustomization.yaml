@@ -5,6 +5,10 @@ resources:
   - ../../base
   - flux-reconcile-rbac.yaml
   - httproute.yaml
+  - ui-rbac.yaml
+  - ui-httproute.yaml
+  - ui-oidc-secret.sops.yaml
+  - oidc-ui
 
 patches:
   - target:
