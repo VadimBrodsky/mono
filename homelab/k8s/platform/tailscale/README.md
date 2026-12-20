@@ -7,10 +7,10 @@ Store the OAuth client in the encrypted `client_id` and `client_secret` fields. 
 `General/Services`, `Devices/Core`, and `Keys/Auth Keys` write scopes, tagged
 with `tag:k8s-operator`. The tailnet policy must permit `tag:k8s-operator` to
 own `tag:k8s-operator` and `tag:k8s`; allow the intended tailnet users/devices
-to reach `tag:k8s` on TCP port 443.
+to reach `tag:k8s` on TCP ports 80 and 443.
 
-Only the dev Traefik HTTPS service is exposed to the tailnet. Its Tailscale
-hostname is `homelab-dev-orbstack`. After Flux reconciles, use the Service's
-`EXTERNAL-IP` (its Tailscale IPv4 address) for the `*.dev.brodsky.club` DNS A
-record. That address is reachable only by tailnet devices. No Funnel exposure
-is configured.
+The dev Traefik service serves HTTPS and redirects HTTP to HTTPS on the
+tailnet. Its Tailscale hostname is `homelab-dev-orbstack`. After Flux
+reconciles, use the Service's `EXTERNAL-IP` (its Tailscale IPv4 address)
+for the `*.dev.brodsky.club` DNS A record. That address is reachable only
+by tailnet devices. No Funnel exposure is configured.

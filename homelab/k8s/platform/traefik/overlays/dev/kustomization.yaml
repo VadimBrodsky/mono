@@ -32,6 +32,15 @@ patches:
         path: /spec/template/spec/containers/0/args/-
         value: --entrypoints.websecure.address=:8443
       - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --entrypoints.web.http.redirections.entryPoint.to=:443
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --entrypoints.web.http.redirections.entryPoint.scheme=https
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --entrypoints.web.http.redirections.entryPoint.permanent=true
+      - op: add
         path: /spec/template/spec/containers/0/ports/-
         value:
           name: websecure
