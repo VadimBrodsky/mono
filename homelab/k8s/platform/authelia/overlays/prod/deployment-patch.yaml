@@ -11,7 +11,7 @@ spec:
       annotations:
         # Bump when configuration.yaml or users-secret.sops.yaml changes: force a
         # rollout so Authelia loads the updated config and mounted user database.
-        homelab.brodsky.club/authelia-users-revision: "5"
+        homelab.brodsky.club/authelia-users-revision: "6"
     spec:
       containers:
         - name: authelia
