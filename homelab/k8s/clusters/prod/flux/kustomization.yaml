@@ -26,3 +26,4 @@ resources:
   - longhorn-ui.yaml
   - authelia.yaml
   - litellm.yaml
+  - litellm-route.yaml

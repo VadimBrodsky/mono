@@ -80,21 +80,36 @@ kubectl -n wallabag exec -it deployment/wallabag -c wallabag -- \
   su -s /bin/sh -c 'php bin/console --env=prod fos:user:create --super-admin' nobody
 ```
 
-### LiteLLM (dev only)
+### LiteLLM (dev and prod)
 
 LiteLLM is available at <https://litellm.dev.brodsky.club/ui/>. The admin
 login is stored in `k8s/apps/litellm/overlays/dev/auth-secret.sops.yaml`. In LiteLLM's
 **Models** UI, add a model and its provider credentials, then create inference
 virtual keys for clients.
 
+The LAN-only prod URL is <https://litellm.brodsky.club/ui/>.
+Prod uses native Authelia OIDC with MFA; membership in `litellm-admins` grants
+admin access, initially through the existing `root` admin account. Use scoped
+LiteLLM virtual keys for API clients after configuring the prod models and
+provider credentials. The prod fallback login at
+<https://litellm.brodsky.club/fallback/login> is recovery-only; its bootstrap
+credentials are in the SOPS-encrypted
+`k8s/apps/litellm/overlays/prod/auth-secret.sops.yaml` Secret
+(`litellm-auth-sops`).
+
 LiteLLM stores configuration and spend data in the `litellm` database on
-`apps-db`; the pod has no PVC. The database and shared PostgreSQL PVC retain
+`apps-db` in both environments; prod starts with a fresh dedicated database.
+The pod has no PVC, and the database plus shared PostgreSQL PVC retain
 configuration and spend history across pod replacement. Spend logs are
-retained for seven days, with prompt and response bodies disabled.
+retained for seven days, with prompt and response bodies disabled, in both
+environments.
+
+Rollback: revert the prod LiteLLM route commit first, then preserve the
+`litellm` database and LiteLLM salt key while rolling back the workload.
 
 ### Authentication (Authelia)
 
-Dev uses `auth.dev.brodsky.club` and SQLite on a 1 Gi `local-path` PVC. Prod uses `auth.brodsky.club` and a dedicated `authelia` database on CNPG `apps-db`. Both use a SOPS-encrypted file user database, with a separate user list and credentials per cluster. Linkding is the native OIDC client for each cluster.
+Dev uses `auth.dev.brodsky.club` and SQLite on a 1 Gi `local-path` PVC. Prod uses `auth.brodsky.club` and a dedicated `authelia` database on CNPG `apps-db`. Both use a SOPS-encrypted file user database, with a separate user list and credentials per cluster. Linkding is the native OIDC client for each cluster; prod LiteLLM is also an Authelia OIDC client with MFA for `litellm-admins`.
 
 In prod, `auth.brodsky.club` resolves on the LAN and from Linkding pods to Traefik at `192.168.4.5`. The Authelia login for everyday bookmarks is `vadim` (`Selfhosted/homelab-prod-authelia-owner` in 1Password). The separate Linkding admin signs in as `root` (`Selfhosted/homelab-prod-authelia-admin`).
 
@@ -174,9 +189,10 @@ Prod credentials use SOPS, with Flux decrypting them locally using the prod age 
 
 - **Platform (`k8s/platform/flux/overlays/prod/`):** Gateway API CRDs, SOPS-backed credentials, cert-manager (staging → production `*.brodsky.club` wildcard cert), Longhorn, CloudNativePG, kube-vip, Traefik, and Radar (`radar.brodsky.club`).
 - **In-cluster workloads (`k8s/clusters/prod/flux/`):**
-   - `apps-db` (CNPG PostgreSQL 18.7, 1 instance, 10 Gi Longhorn PVC) with `miniflux`, `linkding`, and `authelia` databases/roles.
+   - `apps-db` (CNPG PostgreSQL 18.7, 1 instance, 10 Gi Longhorn PVC) with `miniflux`, `linkding`, `authelia`, and `litellm` databases/roles.
   - **Miniflux** (`miniflux.brodsky.club`) — runtime migrations (`RUN_MIGRATIONS=0`), admin creation, and auto-archiving are disabled; run schema migrations explicitly before image upgrades.
   - **Linkding** (`linkding.brodsky.club`) — 2 Gi Longhorn PVC with `Recreate` strategy.
+  - **LiteLLM** (`litellm.brodsky.club/ui/`, LAN-only) — native Authelia OIDC/MFA admin access through `litellm-admins`, scoped virtual keys for API clients, and a fresh dedicated `litellm` database.
   - **Longhorn UI** (`longhorn.brodsky.club`) and **whoami** (`whoami.brodsky.club`, temporary ingress smoke test).
 - **LAN-backed EndpointSlice services:**
   - Reconciled in prod: `biggie`, `pbs`, `unraid`, `unifi` (prod-only), `audiobookshelf`, `grimmory`, `immich`, `romm`, `stash`, `kitchenspeaker`, `sync` (Syncthing GUI), plus internal ClusterIP `postgres` (`192.168.4.222`).
