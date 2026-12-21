@@ -109,6 +109,18 @@ environments.
 Rollback: revert the prod LiteLLM route commit first, then preserve the
 `litellm` database and LiteLLM salt key while rolling back the workload.
 
+#### Personal ChatGPT Plus (prod only)
+
+Use model `chatgpt-plus` at `https://litellm.brodsky.club/v1` with a virtual
+key for the `chatgpt-plus-personal` team. Usage counts toward the connected
+ChatGPT account's allowance, so keep that team's keys personal.
+
+The SOPS-encrypted OAuth seed initializes the `litellm-chatgpt-tokens` PVC
+only when `auth.json` is missing. LiteLLM updates the token on that volume
+when it refreshes. Preserve the PVC during rollouts. If the login is revoked,
+reauthorize outside the pod, update the seed, and deliberately replace the
+stale token file; restarting alone does not replace it.
+
 ### Authentication (Authelia)
 
 Dev uses `auth.dev.brodsky.club` and SQLite on a 1 Gi `local-path` PVC. Prod uses `auth.brodsky.club` and a dedicated `authelia` database on CNPG `apps-db`. Both use a SOPS-encrypted file user database, with a separate user list and credentials per cluster. Linkding is the native OIDC client for each cluster; prod LiteLLM is also an Authelia OIDC client with MFA for `litellm-admins`.
