@@ -91,9 +91,11 @@ The LAN-only prod URL is <https://litellm.brodsky.club/ui/>.
 Prod uses native Authelia OIDC with MFA; membership in `litellm-admins` grants
 admin access, initially through the existing `root` admin account. Use scoped
 LiteLLM virtual keys for API clients after configuring the prod models and
-provider credentials. The prod fallback login at
-<https://litellm.brodsky.club/fallback/login> is recovery-only; its bootstrap
-credentials are in the SOPS-encrypted
+provider credentials. Bootstrap password login is disabled by
+`disable_env_credential_login`; the prod fallback login remains at
+<https://litellm.brodsky.club/fallback/login>. If Authelia is unavailable,
+revert `disable_env_credential_login` via GitOps, then use that endpoint with
+the existing bootstrap credentials in the SOPS-encrypted
 `k8s/apps/litellm/overlays/prod/auth-secret.sops.yaml` Secret
 (`litellm-auth-sops`).
 
