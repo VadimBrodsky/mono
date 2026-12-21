@@ -1,0 +1,23 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vane
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./homelab/k8s/apps/vane/overlays/dev
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: homelab
+  timeout: 30m
+  dependsOn:
+    - name: searxng
+    - name: local-path
+    - name: traefik
+    - name: authelia
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: vane
+      namespace: vane

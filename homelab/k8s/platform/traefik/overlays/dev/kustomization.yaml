@@ -5,6 +5,7 @@ resources:
   - ../../base
   - dashboard-route.yaml
   - tailscale-service.yaml
+  - https://raw.githubusercontent.com/traefik/traefik/7dafd6dba371bd1aee70c443c2975c229c969711/docs/content/reference/dynamic-configuration/kubernetes-crd-definition-v1.yml
 
 patches:
   - target:
@@ -17,6 +18,15 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --providers.kubernetesgateway.statusaddress.hostname=localhost
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --providers.kubernetescrd=true
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --providers.kubernetescrd.namespaces=vane
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --providers.kubernetescrd.disableClusterScopeResources=true
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --api.insecure=true
@@ -94,3 +104,28 @@ patches:
           - name: traefik
             port: 9001
             targetPort: traefik
+  - target:
+      version: v1
+      kind: ClusterRole
+      name: gateway-role
+    patch: |-
+      - op: add
+        path: /rules/-
+        value:
+          apiGroups:
+            - traefik.io
+          resources:
+            - ingressroutes
+            - ingressroutetcps
+            - ingressrouteudps
+            - middlewares
+            - middlewaretcps
+            - serverstransports
+            - serverstransporttcps
+            - tlsoptions
+            - tlsstores
+            - traefikservices
+          verbs:
+            - get
+            - list
+            - watch

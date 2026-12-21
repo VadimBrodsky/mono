@@ -24,3 +24,5 @@ resources:
   - miniflux.yaml
   - wallabag.yaml
   - cupdate.yaml
+  - searxng.yaml
+  - vane.yaml

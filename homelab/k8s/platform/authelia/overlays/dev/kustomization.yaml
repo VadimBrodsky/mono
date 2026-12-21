@@ -20,7 +20,7 @@ patches:
           metadata:
             annotations:
               # Bump when the configuration or projected user database changes.
-              homelab.brodsky.club/authelia-config-revision: "3"
+              homelab.brodsky.club/authelia-config-revision: "4"
           spec:
             volumes:
               - name: credentials

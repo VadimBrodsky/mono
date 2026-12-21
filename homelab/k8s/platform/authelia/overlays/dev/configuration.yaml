@@ -34,6 +34,8 @@ data:
       rules:
         - domain: linkding.dev.brodsky.club
           policy: one_factor
+        - domain: vane.dev.brodsky.club
+          policy: one_factor
 
     session:
       cookies:
