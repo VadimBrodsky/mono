@@ -6,6 +6,8 @@ resources:
   - auth-secret.sops.yaml
   - db-secret.sops.yaml
   - oidc-secret.sops.yaml
+  - chatgpt-auth-secret.sops.yaml
+  - chatgpt-token-pvc.yaml
 
 configMapGenerator:
   - name: litellm-config
@@ -22,9 +24,48 @@ patches:
       spec:
         template:
           spec:
+            securityContext:
+              fsGroup: 65532
+              fsGroupChangePolicy: OnRootMismatch
+            initContainers:
+              - name: seed-chatgpt-auth
+                image: ghcr.io/berriai/litellm:v1.113.4@sha256:81d3e9bd0f7f2009b8da0fcf2c047f8b83b1dabbd040e62db613cb43ea597bed
+                command: ["/bin/sh", "-ec"]
+                args:
+                  - |
+                    # Keep the current refresh token across pod replacements.
+                    if [ ! -e /tokens/auth.json ]; then
+                      umask 077
+                      cat /seed/auth.json > /tokens/auth.json.tmp
+                      mv /tokens/auth.json.tmp /tokens/auth.json
+                    fi
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  capabilities:
+                    drop:
+                      - ALL
+                volumeMounts:
+                  - name: chatgpt-auth-seed
+                    mountPath: /seed
+                    readOnly: true
+                  - name: chatgpt-tokens
+                    mountPath: /tokens
+            volumes:
+              - name: chatgpt-auth-seed
+                secret:
+                  secretName: litellm-chatgpt-auth-sops
+                  defaultMode: 0440
+              - name: chatgpt-tokens
+                persistentVolumeClaim:
+                  claimName: litellm-chatgpt-tokens
             containers:
               - name: litellm
+                volumeMounts:
+                  - name: chatgpt-tokens
+                    mountPath: /tokens/chatgpt
                 env:
+                  - name: CHATGPT_TOKEN_DIR
+                    value: /tokens/chatgpt
                   - name: PROXY_BASE_URL
                     value: https://litellm.brodsky.club
                   - name: DATABASE_URL
