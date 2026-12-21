@@ -132,9 +132,103 @@ Maximal Marginal Relevance (MMR) is a re-ranking algorithm used in information r
 
 Context window space is consumed by: system prompts, information about other agents in the system, tool and skill definitions, user conversations, agent-to-agent conversations, and retrieved documents from RAG systems. Multi-agent systems are particularly challenging because agents tend to be verbose and generate extensive conversation histories.
 
-## Short Term Memory
+## Short Term Memory - Working Memory
 
 - LLMs are stateless
 - The context window is everything the model "knows" on that call
 - Agents keep a running state (goal, conversation, tool results, notes)
 - Context is limited in size so the agent has to choose what goes in
+
+## Long Term Memory
+
+- Semantic memory - docs, knowledge bases, product catalogues
+  - This is what RAG usually searches
+  - Facts and knowledge
+- Episodic memory - past conversations, logs
+  - Lessons learned
+  - Experiences or what happened
+  - Full transcripts in a regular database
+  - Keep summaries, save the learnings at the end of an interaction
+  - Vector databases as applied to experiences
+  - Logs of past agent runs to avoid repeating them
+  - Plain notes file to review them again
+  - Can be loaded or retrieved on demand
+- Procedural memory - the model trained weights, plus the system prompt
+  - The things that tell the agent how to act
+  - Skills
+
+Retrieval is as important as writing it down
+
+The CoALA (Cognitive Architectures for Language Agents) is a vocabulary framework for describing any agent in terms of:
+
+1. Memory
+2. Actions
+3. How it decided which actions to take
+4. It is neither a software nor a type of agent - a standardized way of conceptualizing agent architecture
+
+LLMs are completely stateless and forget everything after generating a response.Applications send the entire conversation back to the model with every new request, rebuilding the context each time.
+
+## How the Agent Thinks
+
+## Planning
+
+- Without planning agents lose track of goals on multi-step tasks
+- Planning decompose a goal into a sequence of steps
+- Two patterns
+  - Plan then execute
+  - ReAct - reasoning and acting
+- Reasoning models plan better
+- Plans are hypotheses and can change with feedback
+- Complex goals can be split into many subtasks
+
+## Reflection
+
+- More prompting with an experimentation factor
+- Agent evaluates its output and revises before finishing
+- Self-refine: agent critiques its own output and tries again
+  - 3 roles: generate, critique and refine
+- Reflexion: after a failed attempt, agent generates a written lessons learned to try again with
+  - instill reflective behaviour in an agent
+  - evaluator that scores the lessons, does not have to be an LLM
+- Reflection is how an agent decides a plan needs updating
+- More reflection means better accuracy but more latency and cost
+- Need to have more guardrails in the prompt to avoid reflecting in an infinite loop
+
+Self-refine is a method where the agent critiques its own output and tries again. The model generates an answer, receives that answer back along with a request for feedback about what's wrong, then uses the original answer plus the feedback to try again. This continues until a stop condition is met (either a fixed number of iterations or the model determining the answer is good enough). The same model performed 3 jobs: generating, critiquing and refining.
+
+The entities if Reflextion:
+
+1. The actor - takes the task, converts it into actions, interacts with the environment, and observes what comes back.
+2. The evaluator - examines the entire trajectory (all steps and observations) and scores them; this does not have to be an LLM and can be a deterministic test.
+3. The self-reflection LLM - takes the trajectory and score and writes a plain-text paragraph analyzing what happened, what went wrong, and what should be tried next time.
+
+External feedback is critical because models cannot reliably self-correct reasoning using only their own judgement. Effective reflection requires something tangible and deterministic to check against, such as unit tests, compiler errors, API errors, empty retrievals, or human verification.
+
+RLVR stands for Reinforcement Learning with Verifiable Rewards. Unlike in-context reflection (which happens with context window during runtime). RLVR is a self-improvement approach where improvements are actually put into the model through fine-tuning and reinforcement learning. It works best for tasks with deterministic, verifiable answers and can be generates at enormous scale during model training.
+
+Reflextion is a prompting framework where agents verbally reflect on previous tasks using internal and external feedback.
+
+- Actor - takes the task, converts it into actions, interacts with the environment and observes the results.
+- Evaluator - scores the entire trajectory of steps the actor took (doesn't have to be an LLM; can be deterministic like unit tests)
+- Self-reflection LLM - takes the trajectory and score and writes a paragraph analyzing what went wrong and what should be done next time
+
+The actor runs, the evaluator scores, the self-reflection LLM analyzes, and all this information goes back to the actor for another attempt until success or a stop condition is met.
+
+## Workflows with LLMs
+
+- Workflow: I write the arrows, the model does not get to choose the next step its one of the steps
+  - predefined set of instructions in code
+  - it may include an LLM call as one step but the model does not choose the next step
+  - The code path is entirely predefined in advance by the developer
+- Single Agent: the model picks arrows form a set I defined
+  - The model picks arrows from a predefined set provided by the developer
+- Multi-Agent: the model picks the arrows and who makes the decision next
+  - The model picks the arrows and also decided who picks the next arrow
+
+## Prompt Chaining
+
+- Output of one call becomes input of the next
+- Used when tasks decompose cleanly
+- Better than one large prompt because smaller prompts are easier
+- A "gate" can sit between steps to validate outputs
+- Paying for latency to buy accuracy
