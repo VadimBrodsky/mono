@@ -9,6 +9,7 @@ resources:
   - credentials-secret.sops.yaml
   - users-secret.sops.yaml
   - postgres-secret.sops.yaml
+  - litellm-oidc-secret.sops.yaml
   - httproute.yaml
 
 configMapGenerator:

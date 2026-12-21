@@ -1,0 +1,75 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - auth-secret.sops.yaml
+  - db-secret.sops.yaml
+  - oidc-secret.sops.yaml
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: litellm
+      spec:
+        template:
+          spec:
+            containers:
+              - name: litellm
+                env:
+                  - name: PROXY_BASE_URL
+                    value: https://litellm.brodsky.club
+                  - name: DATABASE_URL
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-db-sops
+                        key: DATABASE_URL
+                  - name: LITELLM_MASTER_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops
+                        key: LITELLM_MASTER_KEY
+                  - name: LITELLM_SALT_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops
+                        key: LITELLM_SALT_KEY
+                  - name: UI_USERNAME
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops
+                        key: UI_USERNAME
+                  - name: UI_PASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-auth-sops
+                        key: UI_PASSWORD
+                  - name: GENERIC_CLIENT_ID
+                    value: litellm
+                  - name: GENERIC_CLIENT_SECRET
+                    valueFrom:
+                      secretKeyRef:
+                        name: litellm-oidc-sops
+                        key: GENERIC_CLIENT_SECRET
+                  - name: GENERIC_AUTHORIZATION_ENDPOINT
+                    value: https://auth.brodsky.club/api/oidc/authorization
+                  - name: GENERIC_TOKEN_ENDPOINT
+                    value: https://auth.brodsky.club/api/oidc/token
+                  - name: GENERIC_USERINFO_ENDPOINT
+                    value: https://auth.brodsky.club/api/oidc/userinfo
+                  - name: GENERIC_CLIENT_USE_PKCE
+                    value: "true"
+                  - name: GENERIC_INCLUDE_CLIENT_ID
+                    value: "false"
+                  - name: GENERIC_USER_ID_ATTRIBUTE
+                    value: sub
+                  - name: GENERIC_SCOPE
+                    value: openid profile email groups
+                  - name: GENERIC_ROLE_MAPPINGS_GROUP_CLAIM
+                    value: groups
+                  - name: GENERIC_ROLE_MAPPINGS_ROLES
+                    value: '{"proxy_admin":["litellm-admins"]}'
+                  - name: GENERIC_ROLE_MAPPINGS_DEFAULT_ROLE
+                    value: internal_user_viewer

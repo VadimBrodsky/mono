@@ -11,7 +11,7 @@ spec:
       annotations:
         # Bump when configuration.yaml or users-secret.sops.yaml changes: force a
         # rollout so Authelia loads the updated config and mounted user database.
-        homelab.brodsky.club/authelia-users-revision: "4"
+        homelab.brodsky.club/authelia-users-revision: "5"
     spec:
       containers:
         - name: authelia
@@ -24,6 +24,9 @@ spec:
               readOnly: true
             - name: postgres-ca
               mountPath: /postgres-ca
+              readOnly: true
+            - name: litellm-oidc
+              mountPath: /litellm-oidc
               readOnly: true
       volumes:
         - name: credentials
@@ -38,3 +41,6 @@ spec:
         - name: postgres-ca
           configMap:
             name: authelia-postgres-ca
+        - name: litellm-oidc
+          secret:
+            secretName: litellm-oidc-sops

@@ -25,3 +25,4 @@ resources:
   - wallabag.yaml
   - longhorn-ui.yaml
   - authelia.yaml
+  - litellm.yaml

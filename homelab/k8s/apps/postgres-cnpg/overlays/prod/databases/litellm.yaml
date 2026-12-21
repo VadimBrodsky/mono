@@ -1,0 +1,25 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: apps-db-litellm
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: litellm
+  login: true
+  password:
+    mode: secret
+    secret: apps-db-litellm-sops
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: apps-db-litellm
+  namespace: postgres-cnpg
+spec:
+  cluster:
+    name: apps-db
+  name: litellm
+  owner: litellm
+  encoding: UTF8
