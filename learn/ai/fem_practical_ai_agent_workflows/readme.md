@@ -260,6 +260,39 @@ Routing is a fork, not a sequence. When routing somewhere, only one control flow
 
 - Run multiple LLM calls simultaneously instead of one after another
 - At the end, results are aggregated
-- Sectioning: split a task into independent subtasks that run in parallel
-- Voting: run the same task multiple times and aggregate outputs
+- Sectioning: split a task into independent subtasks that run in parallel, do not depend on each other
+- Voting: run the same task multiple times and aggregate outputs to check for consensus or multiple answers
 - Faster than prompt chaining and can improve accuracy through redundancy
+
+The voting approach improves accuracy through redundancy. By running the same task multiple times with different models or prompts, you can check whether the same asnswer appears more than once. This consensus building approach increases confidence in the final result.
+
+## Evaluator-Optimizer
+
+- One call generates a response, a second call evaluates it and gives feedback on a loop
+- This is reflection but as a workflow
+- Bast fit: evaluation criteria are clear and easy to capture
+- Trade-offs better quality but more calls
+
+The evaluator LLM reviews the generated output and provides feedback. It decided whether the output is good enough to stop (pass) or needs improvement (fail). If it fails, the generator uses that feedback to improve and tries again. The loop repeats until the evaluator approves the output or a stop condition is reached.
+
+Reflection and evaluation works better when there is something tangible and deterministic to reflect against, rather than a model critiquing its own behaviour. Clear concrete evaluation criteria provide a real standard to measure against, making feedback more actionable and the improvement process more reliable.
+
+## Orchestrator-Workers
+
+- A central LLM call breaks the task into subtasks and delegates to each worker LLM
+- Orchestrator synthesizes all the results
+- Different from prompt chaining: orchestrator decides the subtasks
+- Sits at the edge of the workflow / agent
+- Fits where you can't predict subtasks in advance (code)
+
+In a workflow, the structure of the process is decided in code before it runs. LLMs make judgements within each step (what to write, which arguments to pass), but cannot decide to skip steps, choose different tools in that step, or invent new steps.
+
+In an agent, the model draws the boxes for itself. It has a goal and tools, looks at each result, and decided what to do next at runtime. The flow chart doesn't exist until the model creates it during execution.
+
+## Workflows Scorecard
+
+- Context: bounded, each step sees what we give it
+- Reliability: I can test any step in isolation
+- Cost - I control the amount of calls
+
+Multi-step workflows allow you to control exactly what information is given to the LLM at each step. This keeps context small and clean, ensuring the LLM only receives information it absolutely needs when it needs it.
