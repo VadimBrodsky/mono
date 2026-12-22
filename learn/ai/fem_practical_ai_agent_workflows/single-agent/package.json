@@ -1,0 +1,7 @@
+{
+  "name": "career-workflow",
+  "private": true,
+  "dependencies": {
+    "@langchain/core": "^1.5.6"
+  }
+}

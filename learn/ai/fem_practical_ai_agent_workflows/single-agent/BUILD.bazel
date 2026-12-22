@@ -1,6 +1,17 @@
 load("@aspect_rules_js//js:defs.bzl", "js_binary")
+load("@career_workflow_npm//:defs.bzl", "npm_link_all_packages")
+
+npm_link_all_packages()
+
+exports_files(["pnpm-lock.yaml"])
 
 js_binary(
     name = "career_workflow",
     entry_point = "career-workflow.mjs",
+)
+
+js_binary(
+    name = "career_workflow_langchain",
+    data = [":node_modules/@langchain/core"],
+    entry_point = "career-workflow-langchain.mjs",
 )
