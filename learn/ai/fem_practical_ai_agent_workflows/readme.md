@@ -232,3 +232,34 @@ The actor runs, the evaluator scores, the self-reflection LLM analyzes, and all 
 - Better than one large prompt because smaller prompts are easier
 - A "gate" can sit between steps to validate outputs
 - Paying for latency to buy accuracy
+
+Prompt chaining is a workflow pattern where a task is slip into a fixed sequence of steps, with each LLM call processing the output of the previous one. Plain code gates can be placed between steps to validate outputs and stop the chain early if needed. In this pattern, the LLMs have no control over what happens after they complete - they take text input, produce text output, and the code determines where everything goes.
+
+Gates are plain code checks placed between LLM calls in a prompt chaining workflow. They validate that the previous step produced valid output before proceeding to the next step, allowing the chain to stop early if validation fails. This helps bound errors, prevents them from compounding, and protects against necessary API calls and costs.For example, a gate can check if user input exists before making an LLM call, or verify that JSON output is properly formatted.
+
+Requesting JSON output makes it easier to implement deterministic validation in gates. Instead of parsing free form text, code can check the structure and content of JSON responses programmatically.
+
+## Routing
+
+- Classify the input and send it down a path
+- Can route to LLMs, different prompts, or deterministic code
+- Classification step is usually cheap
+- Specialize each path and optimize for cost / latency
+- Routing criteria can be:
+  - Topic / intent
+  - Cost / complexity
+  - Confidence (ex: escalate to a human for low confidence)
+- Routing is a fork not a sequence
+- Jev is an example of a classification model
+
+Routing is where input is classified and sent down a certain path. It can route to different LLMs, different prompts, or even to deterministic code. The classification step is usually cheap, and each path can be specialized and optimized for cost and latency.
+
+Routing is a fork, not a sequence. When routing somewhere, only one control flow path is chosen and executed. It does not route to one path first then to another path next, it picks one path and goes down that same path.
+
+## Parallelization
+
+- Run multiple LLM calls simultaneously instead of one after another
+- At the end, results are aggregated
+- Sectioning: split a task into independent subtasks that run in parallel
+- Voting: run the same task multiple times and aggregate outputs
+- Faster than prompt chaining and can improve accuracy through redundancy
